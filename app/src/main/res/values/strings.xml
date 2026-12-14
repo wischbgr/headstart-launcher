@@ -5,6 +5,29 @@
     <string name="settings">Settings</string>
     <string name="add_app">Add app</string>
     <string name="add_widget">Add widget</string>
+    <string name="add_action">Add app action</string>
+    <string name="add_action_pick_app">Add action: choose app</string>
+    <string name="shortcuts_need_home">app shortcuts need Headstart as home app</string>
+    <string name="loading_actions">Loading actions…</string>
+    <string name="section_apps">Apps</string>
+    <string name="section_other_packages">Packages without launcher icon</string>
+    <string name="section_shortcuts">App shortcuts</string>
+    <string name="section_creators">Create shortcut</string>
+    <string name="section_activities">Activities</string>
+    <plurals name="count_shortcuts">
+        <item quantity="one">%d shortcut</item>
+        <item quantity="other">%d shortcuts</item>
+    </plurals>
+    <plurals name="count_creators">
+        <item quantity="one">%d creator</item>
+        <item quantity="other">%d creators</item>
+    </plurals>
+    <plurals name="count_activities">
+        <item quantity="one">%d activity</item>
+        <item quantity="other">%d activities</item>
+    </plurals>
+    <string name="action_failed">Could not start this action</string>
+    <string name="filter">Filter</string>
     <string name="done">Done</string>
     <string name="item_options">Shortcut label options</string>
     <string name="label_default">Default (%s)</string>

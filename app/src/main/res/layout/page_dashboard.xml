@@ -37,6 +37,13 @@
             android:visibility="gone" />
 
         <ImageButton
+            android:id="@+id/btn_add_action"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/add_action"
+            android:src="@drawable/ic_bolt"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/btn_add_widget"
             style="@style/Widget.Headstart.ToolButton"
             android:contentDescription="@string/add_widget"

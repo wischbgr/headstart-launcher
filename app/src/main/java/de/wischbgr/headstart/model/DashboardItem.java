@@ -11,6 +11,13 @@ public final class DashboardItem {
     public static final int TYPE_APP = 0;
     public static final int TYPE_WIDGET = 1;
     public static final int TYPE_BUILTIN = 2;
+    /** An app action: a launcher shortcut, an exported activity or a legacy "create shortcut" intent. */
+    public static final int TYPE_ACTION = 3;
+
+    /** TYPE_ACTION kinds. */
+    public static final String ACTION_SHORTCUT = "shortcut";
+    public static final String ACTION_ACTIVITY = "activity";
+    public static final String ACTION_INTENT = "intent";
 
     /** Label visibility of an app shortcut: follow the global setting, or force show / hide. */
     public static final int LABEL_DEFAULT = 0;
@@ -29,7 +36,17 @@ public final class DashboardItem {
     public final int widgetId;
     /** TYPE_BUILTIN: the built-in widget kind, see BuiltinWidgets. */
     public final String builtin;
-    /** TYPE_APP: one of LABEL_DEFAULT / LABEL_SHOW / LABEL_HIDE. */
+    /** TYPE_ACTION: ACTION_SHORTCUT / ACTION_ACTIVITY / ACTION_INTENT. */
+    public String actionKind;
+    /** TYPE_ACTION: package the action belongs to. */
+    public String actionPackage;
+    /** TYPE_ACTION + ACTION_SHORTCUT: the launcher shortcut id. */
+    public String shortcutId;
+    /** TYPE_ACTION + ACTION_ACTIVITY / ACTION_INTENT: Intent.toUri(URI_INTENT_SCHEME). */
+    public String intentUri;
+    /** TYPE_ACTION: label captured when the action was added. */
+    public String title;
+    /** TYPE_APP / TYPE_ACTION: one of LABEL_DEFAULT / LABEL_SHOW / LABEL_HIDE. */
     public int labelMode = LABEL_DEFAULT;
     /** TYPE_APP: text shown instead of the app name for this shortcut only; null = app name. */
     public String customLabel;
@@ -57,6 +74,7 @@ public final class DashboardItem {
     }
 
     public String packageName() {
+        if (type == TYPE_ACTION) return actionPackage;
         if (component == null) return null;
         ComponentName cn = ComponentName.unflattenFromString(component);
         return cn == null ? null : cn.getPackageName();
@@ -75,6 +93,11 @@ public final class DashboardItem {
         if (builtin != null) o.put("builtin", builtin);
         if (labelMode != LABEL_DEFAULT) o.put("labelMode", labelMode);
         if (customLabel != null) o.put("customLabel", customLabel);
+        if (actionKind != null) o.put("actionKind", actionKind);
+        if (actionPackage != null) o.put("actionPackage", actionPackage);
+        if (shortcutId != null) o.put("shortcutId", shortcutId);
+        if (intentUri != null) o.put("intentUri", intentUri);
+        if (title != null) o.put("title", title);
         return o;
     }
 
@@ -89,6 +112,11 @@ public final class DashboardItem {
                 o.has("builtin") ? o.optString("builtin") : null);
         item.labelMode = o.optInt("labelMode", LABEL_DEFAULT);
         item.customLabel = o.has("customLabel") ? o.optString("customLabel") : null;
+        item.actionKind = o.has("actionKind") ? o.optString("actionKind") : null;
+        item.actionPackage = o.has("actionPackage") ? o.optString("actionPackage") : null;
+        item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;
+        item.intentUri = o.has("intentUri") ? o.optString("intentUri") : null;
+        item.title = o.has("title") ? o.optString("title") : null;
         return item;
     }
 }

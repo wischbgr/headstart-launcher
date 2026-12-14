@@ -46,6 +46,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import de.wischbgr.headstart.actions.ActionController;
+import de.wischbgr.headstart.actions.ActionIcons;
 import de.wischbgr.headstart.model.AppEntry;
 import de.wischbgr.headstart.model.AppRepository;
 import de.wischbgr.headstart.model.DashboardItem;
@@ -93,7 +95,8 @@ public class LauncherActivity extends AppCompatActivity
     private DashboardView dashboard;
     private PageIndicator indicator;
     private TextView emptyHint;
-    private ImageButton btnEdit, btnSettings, btnAddApp, btnAddWidget, btnItemOptions, btnDone;
+    private ImageButton btnEdit, btnSettings, btnAddApp, btnAddAction, btnAddWidget, btnItemOptions, btnDone;
+    private ActionController actions;
     private TextView fpsView;
     private FpsMeter fpsMeter;
 
@@ -137,6 +140,7 @@ public class LauncherActivity extends AppCompatActivity
         btnSettings = dashboardPage.findViewById(R.id.btn_settings);
         btnAddApp = dashboardPage.findViewById(R.id.btn_add_app);
         btnAddWidget = dashboardPage.findViewById(R.id.btn_add_widget);
+        btnAddAction = dashboardPage.findViewById(R.id.btn_add_action);
         btnItemOptions = dashboardPage.findViewById(R.id.btn_item_options);
         btnDone = dashboardPage.findViewById(R.id.btn_done);
 
@@ -176,8 +180,22 @@ public class LauncherActivity extends AppCompatActivity
         btnAddWidget.setOnClickListener(v -> showWidgetPicker());
         btnItemOptions.setOnClickListener(v -> {
             DashboardItem sel = dashboard.getSelectedItem();
-            if (sel != null && sel.type == DashboardItem.TYPE_APP) showLabelOptions(sel);
+            if (hasLabel(sel)) showLabelOptions(sel);
         });
+        actions = new ActionController(this, store, new ActionController.Host() {
+            @Override
+            public int[] defaultTileSpan() {
+                float tile = APP_TILE_DP * density;
+                return new int[]{spanX(tile), spanY(tile)};
+            }
+
+            @Override
+            public boolean place(DashboardItem item) {
+                return placeItem(item);
+            }
+        });
+        actions.onRestoreInstanceState(savedInstanceState);
+        btnAddAction.setOnClickListener(v -> actions.showPicker());
         updateItemOptionsButton(null);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -220,11 +238,13 @@ public class LauncherActivity extends AppCompatActivity
         repo.removeRemovalListener(removalListener);
         prefs.sp().unregisterOnSharedPreferenceChangeListener(this);
         if (fpsMeter != null) fpsMeter.stop();
+        actions.shutdown();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        actions.onSaveInstanceState(outState);
         outState.putInt(STATE_PENDING_WIDGET, pendingWidgetId);
     }
 
@@ -261,6 +281,12 @@ public class LauncherActivity extends AppCompatActivity
                 v.setOnClickListener(x -> launch(v.getEntry(), v));
                 return v;
             }
+            case DashboardItem.TYPE_ACTION: {
+                AppIconView v = new AppIconView(this);
+                bindActionTile(v, item);
+                v.setOnClickListener(x -> actions.launch(item, v));
+                return v;
+            }
             case DashboardItem.TYPE_WIDGET: {
                 AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(item.widgetId);
                 if (info == null) return placeholder(getString(R.string.widget_unavailable));
@@ -282,6 +308,18 @@ public class LauncherActivity extends AppCompatActivity
         v.setShowLabel(item.showsLabel(prefs.isShowLabels()));
     }
 
+    private void bindActionTile(AppIconView v, DashboardItem item) {
+        Bitmap[] icons = ActionIcons.load(this, item.id);
+        v.bindIcon(icons[0], icons[1], item.title);
+        v.setCustomLabel(item.customLabel);
+        v.setShowLabel(item.showsLabel(prefs.isShowLabels()));
+    }
+
+    /** App shortcuts and action tiles have a label (with Show/Hide/custom options). */
+    private static boolean hasLabel(DashboardItem item) {
+        return item != null && (item.type == DashboardItem.TYPE_APP || item.type == DashboardItem.TYPE_ACTION);
+    }
+
     private View placeholder(String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
@@ -300,6 +338,7 @@ public class LauncherActivity extends AppCompatActivity
     public void onItemDeleteRequested(DashboardItem item) {
         if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
         store.remove(item);
+        if (item.type == DashboardItem.TYPE_ACTION) actions.onItemRemoved(item);
         syncDashboard();
     }
 
@@ -319,7 +358,7 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     private void updateItemOptionsButton(DashboardItem selected) {
-        boolean enabled = selected != null && selected.type == DashboardItem.TYPE_APP;
+        boolean enabled = hasLabel(selected);
         btnItemOptions.setEnabled(enabled);
         btnItemOptions.setAlpha(enabled ? 1f : 0.35f);
     }
@@ -337,11 +376,13 @@ public class LauncherActivity extends AppCompatActivity
                 content.findViewById(R.id.custom_label_layout);
         EditText text = content.findViewById(R.id.custom_label);
         AppEntry e = repo.find(item.component);
-        labelLayout.setPlaceholderText(e != null ? e.label : item.packageName());
+        String name = item.type == DashboardItem.TYPE_ACTION ? item.title
+                : e != null ? e.label : item.packageName();
+        labelLayout.setPlaceholderText(name);
         if (item.customLabel != null) text.setText(item.customLabel);
 
         openDialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(e != null ? e.label : item.packageName())
+                .setTitle(name)
                 .setView(content)
                 .setPositiveButton(android.R.string.ok, (d, w) -> {
                     int checked = group.getCheckedRadioButtonId();
@@ -352,7 +393,10 @@ public class LauncherActivity extends AppCompatActivity
                     item.customLabel = t.isEmpty() ? null : t;
                     store.save();
                     View v = dashboard.viewFor(item.id);
-                    if (v instanceof AppIconView) bindDashboardIcon((AppIconView) v, item);
+                    if (v instanceof AppIconView) {
+                        if (item.type == DashboardItem.TYPE_ACTION) bindActionTile((AppIconView) v, item);
+                        else bindDashboardIcon((AppIconView) v, item);
+                    }
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -368,6 +412,7 @@ public class LauncherActivity extends AppCompatActivity
         btnEdit.setVisibility(normal);
         btnSettings.setVisibility(normal);
         btnAddApp.setVisibility(edit);
+        btnAddAction.setVisibility(edit);
         btnAddWidget.setVisibility(edit);
         btnItemOptions.setVisibility(edit);
         btnDone.setVisibility(edit);
@@ -385,13 +430,18 @@ public class LauncherActivity extends AppCompatActivity
 
     /** Adds an item at the first free spot. Returns false (and shows a message) if it doesn't fit. */
     private boolean placeItem(int type, int w, int h, String component, int widgetId, String builtin) {
-        int[] pos = store.findFree(w, h);
+        return placeItem(new DashboardItem(store.newId(), type, 0, 0, w, h, component, widgetId, builtin));
+    }
+
+    /** Moves the item to the first free spot that fits its size and adds it. */
+    private boolean placeItem(DashboardItem item) {
+        int[] pos = store.findFree(item.w, item.h);
         if (pos == null) {
             Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
             return false;
         }
-        DashboardItem item = new DashboardItem(store.newId(), type, pos[0], pos[1], w, h,
-                component, widgetId, builtin);
+        item.x = pos[0];
+        item.y = pos[1];
         store.add(item);
         syncDashboard();
         dashboard.setSelected(item.id);
@@ -487,6 +537,7 @@ public class LauncherActivity extends AppCompatActivity
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (actions.onActivityResult(requestCode, resultCode, data)) return;
         if (requestCode != REQ_BIND_WIDGET && requestCode != REQ_CONFIGURE_WIDGET) return;
         int id = data != null
                 ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
@@ -591,6 +642,7 @@ public class LauncherActivity extends AppCompatActivity
         for (DashboardItem item : new ArrayList<>(store.getItems())) {
             if (item.type == DashboardItem.TYPE_BUILTIN || !pkg.equals(item.packageName())) continue;
             if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
+            if (item.type == DashboardItem.TYPE_ACTION) ActionIcons.delete(this, item.id);
             store.getItems().remove(item);
             changed = true;
         }

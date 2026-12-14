@@ -28,6 +28,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - **Edit mode** (pencil, top right): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
   (red preview, the item jumps back).
+  **Add app action** (⚡ in the edit toolbar): pick an app, then one of its actions. These are launcher
+  shortcuts (pinned while on the dashboard), "create shortcut" activities, or any exported activity we may start
+  (also from packages without a launcher icon). There is a filter field. The tile shows the action icon with an app badge;
+  icons are saved once to `files/actions/<id>.png`.
   The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
   label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
 - **Settings** (gear, top right): dashboard grid size, show labels, drawer columns/rows,
@@ -58,6 +62,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 ```
 de.wischbgr.headstart
 ├── HeadstartApp, Prefs, LauncherActivity
+├── actions/   ActionCatalog (discovery), ActionController (picker, launch, pins), ActionIcons
 ├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
 ├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter

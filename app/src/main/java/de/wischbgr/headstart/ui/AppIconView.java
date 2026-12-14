@@ -1,6 +1,7 @@
 package de.wischbgr.headstart.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -23,8 +24,13 @@ public class AppIconView extends View {
     private final Paint placeholderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF iconRect = new RectF();
+    private final RectF badgeRect = new RectF();
 
     private AppEntry entry;
+    /** Icon actually drawn: the app icon, or an action's own icon. */
+    private Bitmap icon;
+    /** Optional small app icon in the bottom-right corner (action tiles). */
+    private Bitmap badge;
     private String fallbackLabel = "";
     private String customLabel;
     private boolean showLabel = true;
@@ -52,7 +58,20 @@ public class AppIconView extends View {
 
     public void bind(AppEntry entry, String fallbackLabel) {
         this.entry = entry;
+        this.icon = entry != null ? entry.icon : null;
+        this.badge = null;
         this.fallbackLabel = fallbackLabel == null ? "" : fallbackLabel;
+        setContentDescription(getLabel());
+        layoutContent();
+        invalidate();
+    }
+
+    /** Shows any icon (e.g. an app action) with an optional app badge; no AppEntry. */
+    public void bindIcon(Bitmap icon, Bitmap badge, String label) {
+        this.entry = null;
+        this.icon = icon;
+        this.badge = badge;
+        this.fallbackLabel = label == null ? "" : label;
         setContentDescription(getLabel());
         layoutContent();
         invalidate();
@@ -106,6 +125,9 @@ public class AppIconView extends View {
         size = Math.max(size, 0);
         float top = (h - size - labelSpace) / 2f;
         iconRect.set((w - size) / 2f, top, (w + size) / 2f, top + size);
+        float b = size * 0.42f;
+        // Inside the icon bounds, so it is never clipped by the view edge.
+        badgeRect.set(iconRect.right - b, iconRect.bottom - b, iconRect.right, iconRect.bottom);
         labelBaseline = top + size + 2 * density - textPaint.ascent();
         labelText = label
                 ? TextUtils.ellipsize(getLabel(), textPaint, w - 2 * pad, TextUtils.TruncateAt.END)
@@ -114,8 +136,9 @@ public class AppIconView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (entry != null) {
-            canvas.drawBitmap(entry.icon, null, iconRect, bitmapPaint);
+        if (icon != null) {
+            canvas.drawBitmap(icon, null, iconRect, bitmapPaint);
+            if (badge != null) canvas.drawBitmap(badge, null, badgeRect, bitmapPaint);
         } else {
             float r = iconRect.width() * 0.2f;
             canvas.drawRoundRect(iconRect, r, r, placeholderPaint);
