@@ -20,12 +20,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 import android.view.View;
-import android.widget.ProgressBar;
 import android.widget.Toast;
-
-import androidx.appcompat.app.AlertDialog;
-
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -92,20 +87,48 @@ public final class ActionController {
 
     // ------------------------------------------------------------------ picking
 
+    /** The open picker (one dialog for app list and action list), or null. */
+    private PickerDialog picker;
+    /** Bumped for every level change, so late background results for an old level are dropped. */
+    private int pickerGeneration;
+    private List<PickerDialog.Row> appRows;
+    private String appHint;
+    /** App list filter and scroll position, restored when going back from an app's actions. */
+    private String appFilter = "";
+    private int appPosition;
+
     public void showPicker() {
-        AlertDialog loading = loadingDialog(R.string.loading_actions);
+        PickerDialog dialog = new PickerDialog(activity);
+        picker = dialog;
+        appRows = null;
+        appFilter = "";
+        appPosition = 0;
+        int gen = ++pickerGeneration;
+        dialog.showLoading(activity.getString(R.string.loading_actions), null);
+        dialog.show();
         executor.execute(() -> {
             List<ActionCatalog.App> apps = catalog.loadApps();
             boolean shortcutsReadable = catalog.canReadShortcuts();
             main.post(() -> {
-                if (!loading.isShowing()) return; // cancelled
-                loading.dismiss();
-                showAppList(apps, shortcutsReadable);
+                if (gen != pickerGeneration || !dialog.isShowing()) return; // closed meanwhile
+                appRows = appRows(apps);
+                appHint = activity.getString(R.string.filter_apps);
+                if (!shortcutsReadable) appHint += " · " + activity.getString(R.string.shortcuts_need_home);
+                showAppList();
             });
         });
     }
 
-    private void showAppList(List<ActionCatalog.App> apps, boolean shortcutsReadable) {
+    private void showAppList() {
+        pickerGeneration++;
+        picker.showRows(appRows, appHint, appFilter, appPosition, row -> {
+            appFilter = picker.getFilterText();
+            appPosition = picker.getFirstVisiblePosition();
+            showActions((ActionCatalog.App) row.payload);
+        }, null);
+    }
+
+    private List<PickerDialog.Row> appRows(List<ActionCatalog.App> apps) {
         List<PickerDialog.Row> rows = new ArrayList<>();
         // Apps with a launcher icon first, then packages without one (system services, hidden screens).
         for (int pass = 0; pass < 2; pass++) {
@@ -122,9 +145,7 @@ public final class ActionController {
                         () -> appIcon(app.packageName), app));
             }
         }
-        String title = activity.getString(R.string.add_action_pick_app);
-        if (!shortcutsReadable) title += " · " + activity.getString(R.string.shortcuts_need_home);
-        PickerDialog.show(activity, title, rows, true, row -> showActions((ActionCatalog.App) row.payload));
+        return rows;
     }
 
     private String summary(ActionCatalog.App app) {
@@ -138,13 +159,15 @@ public final class ActionController {
         return String.join(" · ", parts) + " · " + app.packageName;
     }
 
+    /** Back from an app's actions (or its loading state) returns to the app list. */
     private void showActions(ActionCatalog.App app) {
-        AlertDialog loading = loadingDialog(R.string.loading_actions);
+        PickerDialog dialog = picker;
+        int gen = ++pickerGeneration;
+        dialog.showLoading(activity.getString(R.string.loading_actions), this::showAppList);
         executor.execute(() -> {
             List<ActionCatalog.Entry> entries = catalog.entriesFor(app);
             main.post(() -> {
-                if (!loading.isShowing()) return;
-                loading.dismiss();
+                if (gen != pickerGeneration || !dialog.isShowing()) return; // went back or closed
                 List<PickerDialog.Row> rows = new ArrayList<>();
                 int lastKind = -1;
                 for (ActionCatalog.Entry e : entries) {
@@ -157,8 +180,11 @@ public final class ActionController {
                     }
                     rows.add(PickerDialog.Row.item(e.label, e.detail, () -> entryIcon(e), e));
                 }
-                PickerDialog.show(activity, app.label, rows, entries.size() > 8,
-                        row -> onEntryPicked((ActionCatalog.Entry) row.payload));
+                dialog.showRows(rows, activity.getString(R.string.filter_actions_of, app.label), "", 0,
+                        row -> {
+                            dialog.dismiss();
+                            onEntryPicked((ActionCatalog.Entry) row.payload);
+                        }, this::showAppList);
             });
         });
     }
@@ -175,17 +201,6 @@ public final class ActionController {
                 addActivity(e.activity, e.label);
                 break;
         }
-    }
-
-    private AlertDialog loadingDialog(int messageRes) {
-        ProgressBar bar = new ProgressBar(activity);
-        int pad = Math.round(24 * activity.getResources().getDisplayMetrics().density);
-        bar.setPadding(pad, pad, pad, pad);
-        return new MaterialAlertDialogBuilder(activity)
-                .setTitle(messageRes)
-                .setView(bar)
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
     }
 
     // ------------------------------------------------------------------ adding

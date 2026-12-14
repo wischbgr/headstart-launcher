@@ -4,14 +4,19 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -21,14 +26,17 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 import de.wischbgr.headstart.R;
 
 /**
- * List dialog with section headers and an optional filter field (for long lists such as the
- * hundreds of activities some apps export). Icons are loaded lazily, row by row.
+ * List dialog for the very low head unit screen: no title and no buttons, just a filter field
+ * on top and the list below, using the full screen height (so it stays usable with the
+ * keyboard open). The content can be swapped while the dialog stays open (e.g. app list →
+ * the app's actions), with a Back handler per level, and a loading state.
  */
 public final class PickerDialog {
 
@@ -65,68 +73,146 @@ public final class PickerDialog {
         }
     }
 
-    private PickerDialog() {
-    }
+    private final Context context;
+    private final AlertDialog dialog;
+    private final TextInputLayout filterLayout;
+    private final TextInputEditText filter;
+    private final ListView list;
+    private final ProgressBar progress;
+    private Adapter adapter = null;
+    private OnPick onPick;
+    /** Back handler of the current level; null = Back closes the dialog. */
+    private Runnable onBack;
 
-    public static AlertDialog show(Context context, String title, List<Row> rows, boolean withFilter, OnPick onPick) {
+    public PickerDialog(Context context) {
+        this.context = context;
         float d = context.getResources().getDisplayMetrics().density;
+
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(0, Math.round(12 * d), 0, 0);
         // Take focus so the filter field (and the keyboard) only open when tapped.
         root.setFocusableInTouchMode(true);
 
-        Adapter adapter = new Adapter(context, rows);
-        ListView list = new ListView(context);
-        list.setAdapter(adapter);
+        filterLayout = new TextInputLayout(context, null,
+                com.google.android.material.R.attr.textInputOutlinedDenseStyle);
+        filterLayout.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+        filter = new TextInputEditText(filterLayout.getContext());
+        filter.setSingleLine(true);
+        filter.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
+        filterLayout.addView(filter);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flp.setMargins(Math.round(24 * d), 0, Math.round(24 * d), Math.round(4 * d));
+        root.addView(filterLayout, flp);
+        filter.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (adapter != null) adapter.filter(s.toString());
+            }
+        });
+
+        FrameLayout body = new FrameLayout(context);
+        list = new ListView(context);
         list.setDivider(null);
-
-        if (withFilter) {
-            TextInputLayout til = new TextInputLayout(context, null,
-                    com.google.android.material.R.attr.textInputOutlinedDenseStyle);
-            til.setHint(R.string.filter);
-            til.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
-            TextInputEditText field = new TextInputEditText(til.getContext());
-            field.setSingleLine(true);
-            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            til.addView(field);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(Math.round(24 * d), 0, Math.round(24 * d), Math.round(4 * d));
-            root.addView(til, lp);
-            field.addTextChangedListener(new TextWatcher() {
-                @Override
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                }
-
-                @Override
-                public void onTextChanged(CharSequence s, int start, int before, int count) {
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {
-                    adapter.filter(s.toString());
-                }
-            });
-        }
-        root.addView(list, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-                .setTitle(title)
-                .setView(root)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
         list.setOnItemClickListener((parent, view, position, id) -> {
             Row row = adapter.getItem(position);
-            if (row.header) return;
-            dialog.dismiss();
-            onPick.onPick(row);
+            if (!row.header && onPick != null) onPick.onPick(row);
         });
+        body.addView(list, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        progress = new ProgressBar(context);
+        body.addView(progress, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        int inset = Math.round(8 * d);
+        dialog = new MaterialAlertDialogBuilder(context)
+                .setView(root)
+                .setBackgroundInsetTop(inset)
+                .setBackgroundInsetBottom(inset)
+                .create();
+        dialog.setOnKeyListener((di, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_BACK || onBack == null) return false;
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) onBack.run();
+            return true;
+        });
+    }
+
+    public void show() {
+        dialog.show();
         if (dialog.getWindow() != null) {
+            // Full height: the list gets every pixel, and the dialog doesn't jump while filtering.
+            dialog.getWindow().setLayout(dialog.getWindow().getAttributes().width,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
-        dialog.show();
-        return dialog;
+    }
+
+    public boolean isShowing() {
+        return dialog.isShowing();
+    }
+
+    public void dismiss() {
+        dialog.dismiss();
+    }
+
+    /** Spinner instead of the list. Back runs onBack (null = close). */
+    public void showLoading(String hint, Runnable onBack) {
+        this.onBack = onBack;
+        this.onPick = null;
+        filterLayout.setHint(hint);
+        setFilterText("");
+        filter.setEnabled(false);
+        adapter = new Adapter(context, Collections.emptyList());
+        list.setAdapter(adapter);
+        list.setVisibility(View.INVISIBLE);
+        progress.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Shows a list level.
+     *
+     * @param filterText initial filter (e.g. restored when coming back to this level)
+     * @param position   initial first visible row
+     * @param onBack     Back handler of this level; null = Back closes the dialog
+     */
+    public void showRows(List<Row> rows, String hint, String filterText, int position,
+                         OnPick onPick, Runnable onBack) {
+        this.onPick = onPick;
+        this.onBack = onBack;
+        filterLayout.setHint(hint);
+        filter.setEnabled(true);
+        adapter = new Adapter(context, rows);
+        list.setAdapter(adapter);
+        setFilterText(filterText);
+        adapter.filter(filterText);
+        list.setSelection(position);
+        progress.setVisibility(View.GONE);
+        list.setVisibility(View.VISIBLE);
+    }
+
+    public String getFilterText() {
+        return filter.getText() == null ? "" : filter.getText().toString();
+    }
+
+    public int getFirstVisiblePosition() {
+        return list.getFirstVisiblePosition();
+    }
+
+    private void setFilterText(String text) {
+        Adapter a = adapter;
+        adapter = null; // don't filter twice while the text is set
+        filter.setText(text);
+        adapter = a;
     }
 
     private static final class Adapter extends BaseAdapter {
