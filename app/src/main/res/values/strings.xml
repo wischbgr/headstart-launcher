@@ -46,7 +46,6 @@
     <string name="uninstall_failed">Uninstall is not available</string>
     <string name="app_not_installed">App is not installed</string>
     <string name="launch_failed">Could not start the app</string>
-    <string name="no_space">No free space on the dashboard for this size</string>
     <string name="widget_unavailable">Widget unavailable</string>
     <string name="widget_bind_failed">Could not add the widget</string>
     <string name="builtin_clock">Clock</string>
@@ -90,4 +89,9 @@
     <string name="image_load_failed">Could not load the image</string>
     <string name="image_save_failed">Could not save the background</string>
     <string name="back">Back</string>
+    <string name="allow_overlap">Allow overlapping items</string>
+    <string name="overlap_on">Overlapping allowed</string>
+    <string name="overlap_off">Overlapping blocked</string>
+    <string name="bring_to_front">Bring to front</string>
+    <string name="send_to_back">Send to back</string>
 </resources>

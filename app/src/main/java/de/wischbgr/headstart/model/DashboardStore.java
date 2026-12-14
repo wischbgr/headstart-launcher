@@ -100,6 +100,21 @@ public final class DashboardStore {
         save();
     }
 
+    /** The list order is the stacking order: last = on top. */
+    public void moveToFront(DashboardItem item) {
+        if (items.remove(item)) {
+            items.add(item);
+            save();
+        }
+    }
+
+    public void moveToBack(DashboardItem item) {
+        if (items.remove(item)) {
+            items.add(0, item);
+            save();
+        }
+    }
+
     /** Changes the grid size and scales every item's position and span to the new grid. */
     public void setGrid(int newCols, int newRows) {
         if (newCols == cols && newRows == rows) return;

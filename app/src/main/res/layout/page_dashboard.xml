@@ -50,6 +50,29 @@
             android:src="@drawable/ic_widgets"
             android:visibility="gone" />
 
+        <!-- Toggle: items may overlap while moving/resizing. -->
+        <ImageButton
+            android:id="@+id/btn_overlap"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/allow_overlap"
+            android:src="@drawable/ic_layers"
+            android:visibility="gone" />
+
+        <!-- Enabled while any item is selected. -->
+        <ImageButton
+            android:id="@+id/btn_to_front"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/bring_to_front"
+            android:src="@drawable/ic_to_front"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_to_back"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/send_to_back"
+            android:src="@drawable/ic_to_back"
+            android:visibility="gone" />
+
         <!-- Enabled only while an app shortcut is selected. -->
         <ImageButton
             android:id="@+id/btn_item_options"

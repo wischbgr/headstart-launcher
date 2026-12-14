@@ -10,6 +10,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -109,6 +110,7 @@ public class LauncherActivity extends AppCompatActivity
     private PageIndicator indicator;
     private TextView emptyHint;
     private ImageButton btnEdit, btnSettings, btnAddApp, btnAddAction, btnAddWidget, btnItemOptions, btnDone;
+    private ImageButton btnOverlap, btnToFront, btnToBack;
     private ActionController actions;
     private TextView fpsView;
     private FpsMeter fpsMeter;
@@ -165,6 +167,9 @@ public class LauncherActivity extends AppCompatActivity
         btnAddAction = dashboardPage.findViewById(R.id.btn_add_action);
         btnItemOptions = dashboardPage.findViewById(R.id.btn_item_options);
         btnDone = dashboardPage.findViewById(R.id.btn_done);
+        btnOverlap = dashboardPage.findViewById(R.id.btn_overlap);
+        btnToFront = dashboardPage.findViewById(R.id.btn_to_front);
+        btnToBack = dashboardPage.findViewById(R.id.btn_to_back);
 
         pager = findViewById(R.id.pager);
         indicator = findViewById(R.id.indicator);
@@ -222,6 +227,15 @@ public class LauncherActivity extends AppCompatActivity
             startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }));
         btnAddApp.setOnClickListener(guarded(this::showAppPicker));
+        btnOverlap.setOnClickListener(v -> {
+            prefs.setAllowOverlap(!prefs.isAllowOverlap());
+            updateOverlapButton();
+            Toast.makeText(this, prefs.isAllowOverlap() ? R.string.overlap_on : R.string.overlap_off,
+                    Toast.LENGTH_SHORT).show();
+        });
+        btnToFront.setOnClickListener(v -> restack(true));
+        btnToBack.setOnClickListener(v -> restack(false));
+        updateOverlapButton();
         btnAddWidget.setOnClickListener(guarded(this::showWidgetPicker));
         btnItemOptions.setOnClickListener(guarded(() -> {
             DashboardItem sel = dashboard.getSelectedItem();
@@ -448,6 +462,27 @@ public class LauncherActivity extends AppCompatActivity
         boolean enabled = hasLabel(selected);
         btnItemOptions.setEnabled(enabled);
         btnItemOptions.setAlpha(enabled ? 1f : 0.35f);
+        for (ImageButton b : new ImageButton[]{btnToFront, btnToBack}) {
+            b.setEnabled(selected != null);
+            b.setAlpha(selected != null ? 1f : 0.35f);
+        }
+    }
+
+    /** Overlap toggle: accent colour while on. */
+    private void updateOverlapButton() {
+        boolean on = prefs.isAllowOverlap();
+        dashboard.setAllowOverlap(on);
+        btnOverlap.setActivated(on);
+        btnOverlap.setImageTintList(ColorStateList.valueOf(on ? getColor(R.color.accent) : Color.WHITE));
+    }
+
+    /** Bring to front / send to back for the selected item; the order is saved. */
+    private void restack(boolean toFront) {
+        DashboardItem sel = dashboard.getSelectedItem();
+        if (sel == null) return;
+        if (toFront) store.moveToFront(sel);
+        else store.moveToBack(sel);
+        dashboard.applyStackingOrder();
     }
 
     /** Label options of one dashboard app shortcut: Default / Show / Hide plus a custom text. */
@@ -522,6 +557,9 @@ public class LauncherActivity extends AppCompatActivity
         btnAddAction.setVisibility(edit);
         btnAddWidget.setVisibility(edit);
         btnItemOptions.setVisibility(edit);
+        btnOverlap.setVisibility(edit);
+        btnToFront.setVisibility(edit);
+        btnToBack.setVisibility(edit);
         btnSettings.setVisibility(edit);
         btnDone.setVisibility(edit);
         indicator.animate().alpha(on ? 0f : 1f).setDuration(150).start();
@@ -536,18 +574,16 @@ public class LauncherActivity extends AppCompatActivity
         return Math.max(1, Math.min(store.getRows(), (int) Math.ceil(px / dashboard.getCellHeight() - 0.01f)));
     }
 
-    /** Adds an item at the first free spot. Returns false (and shows a message) if it doesn't fit. */
+    /** Adds an item at the first free spot (top-left, overlapping, if there is none). */
     private boolean placeItem(int type, int w, int h, String component, int widgetId, String builtin) {
         return placeItem(new DashboardItem(store.newId(), type, 0, 0, w, h, component, widgetId, builtin));
     }
 
-    /** Moves the item to the first free spot that fits its size and adds it. */
+    /** Moves the item to the first free spot that fits its size (else top-left) and adds it. */
     private boolean placeItem(DashboardItem item) {
+        // First free spot; with none left the item goes to the top-left corner, overlapping.
         int[] pos = store.findFree(item.w, item.h);
-        if (pos == null) {
-            Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
-            return false;
-        }
+        if (pos == null) pos = new int[]{0, 0};
         item.x = pos[0];
         item.y = pos[1];
         store.add(item);

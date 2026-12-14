@@ -33,8 +33,9 @@ import de.wischbgr.headstart.model.DashboardItem;
  *   <li>Drag an edge or a corner of the selected item to resize it.</li>
  *   <li>Tap the × badge of the selected item to remove it.</li>
  * </ul>
- * A snapped preview shows the target cells, and it turns red when they overlap another item.
- * Placements that overlap are rejected (the item goes back to where it was).
+ * A snapped preview shows the target cells, and it turns red when they overlap another item
+ * (unless overlapping is allowed). Placements that overlap are rejected (the item goes back to
+ * where it was). The item list order is the stacking order (last = on top), also for touches.
  */
 public class DashboardView extends ViewGroup {
 
@@ -87,6 +88,7 @@ public class DashboardView extends ViewGroup {
     private boolean dragging;
     private boolean ghostVisible;
     private boolean ghostValid;
+    private boolean allowOverlap;
     private int ghostX, ghostY, ghostW, ghostH;
 
     // Drawing
@@ -202,6 +204,7 @@ public class DashboardView extends ViewGroup {
             }
             itemOfView.put(v, it);
         }
+        applyStackingOrder();
         if (selectedId != NONE && !ids.contains(selectedId)) select(NONE);
         requestLayout();
         invalidate();
@@ -453,8 +456,6 @@ public class DashboardView extends ViewGroup {
             select(hit.id);
             touchItem = hit;
             mode = MODE_MOVE;
-            View v = views.get(hit.id);
-            if (v != null) v.bringToFront();
         } else {
             select(NONE);
         }
@@ -572,7 +573,34 @@ public class DashboardView extends ViewGroup {
         resizeEdges = 0;
     }
 
+    /** Allows items to overlap when moved or resized. */
+    public void setAllowOverlap(boolean allow) {
+        allowOverlap = allow;
+    }
+
+    /** Reorders the child views to the item list order (no detach, widgets stay as they are). */
+    public void applyStackingOrder() {
+        boolean inOrder = true;
+        int i = 0;
+        for (DashboardItem it : items) {
+            View v = views.get(it.id);
+            if (v == null) continue;
+            if (i >= getChildCount() || getChildAt(i) != v) {
+                inOrder = false;
+                break;
+            }
+            i++;
+        }
+        if (inOrder) return;
+        for (DashboardItem it : items) {
+            View v = views.get(it.id);
+            if (v != null) v.bringToFront();
+        }
+        invalidate();
+    }
+
     private boolean isFree(int x, int y, int w, int h, DashboardItem exclude) {
+        if (allowOverlap) return true;
         for (DashboardItem it : items) {
             if (it != exclude && it.overlaps(x, y, w, h)) return false;
         }

@@ -30,7 +30,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   long-press → *App info* / *Uninstall*, Back or a tap outside closes it.
 - **Edit mode** (pencil, top right; the only button on the dashboard): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
-  (red preview, the item jumps back).
+  (red preview, the item jumps back) unless the **overlap toggle** (layers icon, blue while on; saved) allows them,
+  e.g. to hide a widget's own padding under its neighbour. **Bring to front / Send to back** set the stacking
+  order of the selected item (saved as the item order in `dashboard.json`; it also decides which item gets a tap).
+  New items go to the first free spot, or to the top-left corner (overlapping) if there is none.
   **Add app action** (⚡ in the edit toolbar): pick an app, then one of its actions. These are launcher
   shortcuts (pinned while on the dashboard), "create shortcut" activities, or any exported activity we may start
   (also from packages without a launcher icon). There is a filter field. The tile shows the action icon with an app badge;
@@ -53,7 +56,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 |---|---|
 | Language / UI | Java, AndroidX Views (AppCompat, ViewPager2, RecyclerView, Material 3) |
 | System bars | Kept; the background is drawn behind them, content goes inside the insets |
-| Edit UX | Drag to move, 4 edges + corners resize, × badge removes; overlap blocked |
+| Edit UX | Drag to move, 4 edges + corners resize, × badge removes; overlap blocked unless toggled on (front/back buttons) |
 | Top icons | Overlay the grid (top right); only the pencil outside edit mode, settings is in the edit toolbar |
 | Drawer grid | Auto from screen size, can be overridden |
 | Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |

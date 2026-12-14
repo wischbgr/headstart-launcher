@@ -14,6 +14,7 @@ public final class Prefs {
     public static final String K_GRID_COLS = "grid_cols";
     public static final String K_GRID_ROWS = "grid_rows";
     public static final String K_SHOW_LABELS = "show_labels";
+    public static final String K_ALLOW_OVERLAP = "allow_overlap";
     public static final String K_DRAWER_COLS = "drawer_cols";
     public static final String K_DRAWER_ROWS = "drawer_rows";
     public static final String K_BG_MODE = "bg_mode";
@@ -67,6 +68,15 @@ public final class Prefs {
 
     public void setShowLabels(boolean v) {
         sp.edit().putBoolean(K_SHOW_LABELS, v).apply();
+    }
+
+    /** Edit mode: items may overlap when moved or resized. */
+    public boolean isAllowOverlap() {
+        return sp.getBoolean(K_ALLOW_OVERLAP, false);
+    }
+
+    public void setAllowOverlap(boolean v) {
+        sp.edit().putBoolean(K_ALLOW_OVERLAP, v).apply();
     }
 
     /** 0 = automatic (derived from screen size). */
