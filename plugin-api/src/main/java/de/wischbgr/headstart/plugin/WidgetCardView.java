@@ -75,6 +75,11 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
         caption = line(context, false);
         title = line(context, true);
+        // The title may wrap to two lines (between words) when it doesn't fit on one.
+        title.setSingleLine(false);
+        title.setMaxLines(1);
+        title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+        title.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         subtitle = line(context, false);
 
         art = new ImageView(context);
@@ -344,22 +349,30 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         titlePx = Math.max(titlePx, 10 * density);
         float headerPx = Math.max(Math.min(titlePx * 0.48f, 15 * density), 10 * density);
         float subPx = Math.max(Math.min(titlePx * 0.62f, 22 * density), 10 * density);
-        // Long texts shrink (down to 60 %) before they are cut.
-        titlePx = fit(title, titlePx, tw, 10 * density);
-        subPx = fit(subtitle, subPx, tw, 10 * density);
+        // Long texts shrink before they are cut: header to 75 %, subtitle to 60 %.
+        int capW0 = Math.max(0, tw - (int) (headerPx * 1.15f) - (int) (5 * density));
+        headerPx = fit(caption, headerPx, capW0, 0.75f, 9 * density);
+        subPx = fit(subtitle, subPx, tw, 0.6f, 10 * density);
         setPx(caption, headerPx);
-        setPx(title, titlePx);
         setPx(subtitle, subPx);
 
         int iconS = (int) (headerPx * 1.15f);
         int capW = Math.max(0, tw - iconS - (int) (5 * density));
         headerIcon.measure(exactly(headerShown ? iconS : 0), exactly(headerShown ? iconS : 0));
         caption.measure(exactly(headerShown ? capW : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         subtitle.measure(exactly(subShown ? tw : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 
-        // Vertical block: header, title, subtitle, progress; centred in the text area.
+        // The title gets what the other lines leave: one line, or two if it is too long.
         float gap = 4 * density;
+        float others = (headerShown ? Math.max(iconS, caption.getMeasuredHeight()) + gap : 0)
+                + (subShown ? subtitle.getMeasuredHeight() + gap : 0)
+                + (prog ? progH + 2 * gap : 0);
+        titlePx = fitTitle(titlePx, tw, textH - others);
+        setPx(title, titlePx);
+        if (title.getMaxLines() != titleLines) title.setMaxLines(titleLines);
+        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+
+        // Vertical block: header, title, subtitle, progress; centred in the text area.
         float block = title.getMeasuredHeight();
         if (headerShown) block += Math.max(iconS, caption.getMeasuredHeight()) + gap;
         if (subShown) block += subtitle.getMeasuredHeight() + gap;
@@ -424,17 +437,68 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     private final Paint measurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private float fit(TextView t, float px, int width, float minPx) {
+    private float fit(TextView t, float px, int width, float minScale, float minPx) {
         if (width <= 0 || t.length() == 0) return px;
         measurePaint.set(t.getPaint());
         measurePaint.setTextSize(px);
         float need = measurePaint.measureText(t.getText(), 0, t.length());
         if (need <= width) return px;
-        return Math.max(Math.max(px * width / need, px * 0.6f), minPx);
+        return Math.max(Math.max(px * width / need * 0.98f, px * minScale), minPx);
+    }
+
+    private final android.text.TextPaint titlePaint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private int titleLines = 1;
+
+    /**
+     * Title size for the given width and height: as is if it fits; a little smaller on one line;
+     * else on two lines (between words, never splitting one) at the largest size that fits the
+     * height; else as small as needed on one line (down to 10 dp, then it is cut).
+     */
+    private float fitTitle(float px, int width, float room) {
+        titleLines = 1;
+        CharSequence text = title.getText();
+        if (width <= 0 || text.length() == 0) return px;
+        titlePaint.set(title.getPaint());
+        titlePaint.setTextSize(px);
+        float need = titlePaint.measureText(text, 0, text.length());
+        if (need <= width) return px;
+        float one = px * width / need * 0.98f; // a little margin against rounding
+        if (one >= px * 0.8f) return one;
+        float minPx = 10 * density;
+        for (float sz = px; sz > one && sz >= minPx; sz -= px * 0.05f) {
+            titlePaint.setTextSize(sz);
+            Paint.FontMetrics fm = titlePaint.getFontMetrics();
+            if (2 * (fm.descent - fm.ascent) > room) continue;
+            if (widestWord(text) > width) continue;
+            android.text.StaticLayout l = android.text.StaticLayout.Builder
+                    .obtain(text, 0, text.length(), titlePaint, width)
+                    .setIncludePad(false)
+                    .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+                    .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
+                    .build();
+            if (l.getLineCount() <= 2) {
+                titleLines = 2;
+                return sz;
+            }
+        }
+        return Math.max(one, minPx);
+    }
+
+    private float widestWord(CharSequence text) {
+        float max = 0;
+        int start = 0;
+        int n = text.length();
+        for (int i = 0; i <= n; i++) {
+            if (i == n || Character.isWhitespace(text.charAt(i))) {
+                if (i > start) max = Math.max(max, titlePaint.measureText(text, start, i));
+                start = i + 1;
+            }
+        }
+        return max;
     }
 
     private static void setPx(TextView t, float px) {
-        if (Math.abs(t.getTextSize() - px) > 0.5f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+        if (Math.abs(t.getTextSize() - px) > 0.05f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
     }
 
     private static int exactly(int px) {
