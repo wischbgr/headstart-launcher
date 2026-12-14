@@ -1,6 +1,7 @@
 package de.wischbgr.headstart;
 
 import android.app.ActivityOptions;
+import android.app.Dialog;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
@@ -114,6 +115,8 @@ public class LauncherActivity extends AppCompatActivity
 
     private boolean editMode;
     private int pendingWidgetId = -1;
+    /** Settings start requested; blocks a second start until we are visible again. */
+    private boolean settingsStarting;
     /** Widget pin request from an app ("add widget to home screen"), accepted once bound. */
     private LauncherApps.PinItemRequest pendingWidgetPin;
     private AlertDialog openDialog;
@@ -212,14 +215,18 @@ public class LauncherActivity extends AppCompatActivity
 
         btnEdit.setOnClickListener(v -> setEditMode(true));
         btnDone.setOnClickListener(v -> setEditMode(false));
-        btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
-        btnAddApp.setOnClickListener(v -> showAppPicker());
-        btnAddWidget.setOnClickListener(v -> showWidgetPicker());
-        btnItemOptions.setOnClickListener(v -> {
+        // Every button that opens something is guarded: a second tap (or a tap while the first
+        // dialog is still animating in) must not open a second one on top.
+        btnSettings.setOnClickListener(guarded(() -> {
+            settingsStarting = true; // cleared in onResume, when we are back
+            startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }));
+        btnAddApp.setOnClickListener(guarded(this::showAppPicker));
+        btnAddWidget.setOnClickListener(guarded(this::showWidgetPicker));
+        btnItemOptions.setOnClickListener(guarded(() -> {
             DashboardItem sel = dashboard.getSelectedItem();
             if (hasLabel(sel)) showLabelOptions(sel);
-        });
+        }));
         actions = new ActionController(this, store, new ActionController.Host() {
             @Override
             public int[] defaultTileSpan() {
@@ -239,7 +246,7 @@ public class LauncherActivity extends AppCompatActivity
             setIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
             dashboard.post(() -> handlePinRequest(pin));
         }
-        btnAddAction.setOnClickListener(v -> actions.showPicker());
+        btnAddAction.setOnClickListener(guarded(actions::showPicker));
         updateItemOptionsButton(null);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -257,6 +264,12 @@ public class LauncherActivity extends AppCompatActivity
         repo.addRemovalListener(removalListener);
         prefs.sp().registerOnSharedPreferenceChangeListener(this);
         if (repo.isLoaded()) onAppsChanged();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        settingsStarting = false;
     }
 
     @Override
@@ -438,6 +451,21 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     /** Label options of one dashboard app shortcut: Default / Show / Hide plus a custom text. */
+    /** True while one of our dialogs is open (or Settings is being started). */
+    private boolean somethingOpen() {
+        return settingsStarting
+                || (openDialog != null && openDialog.isShowing())
+                || (hiddenDialog != null && hiddenDialog.isShowing())
+                || actions.isPickerShowing();
+    }
+
+    /** Click listener that does nothing while another dialog is open. */
+    private View.OnClickListener guarded(Runnable action) {
+        return v -> {
+            if (!somethingOpen()) action.run();
+        };
+    }
+
     private void showLabelOptions(DashboardItem item) {
         View content = getLayoutInflater().inflate(R.layout.dialog_shortcut_label, null, false);
         RadioGroup group = content.findViewById(R.id.label_mode);
@@ -534,6 +562,7 @@ public class LauncherActivity extends AppCompatActivity
         openDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.add_app)
                 .setAdapter(a, (d, which) -> {
+                    if (!((Dialog) d).isShowing()) return; // second tap of a double tap
                     AppEntry e = a.getItem(which);
                     float tile = APP_TILE_DP * density;
                     placeItem(DashboardItem.TYPE_APP, spanX(tile), spanY(tile), e.key, -1, null);
@@ -546,6 +575,7 @@ public class LauncherActivity extends AppCompatActivity
         openDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.add_widget)
                 .setAdapter(a, (d, which) -> {
+                    if (!((Dialog) d).isShowing()) return; // second tap of a double tap
                     WidgetPickerAdapter.Entry e = a.getItem(which);
                     if (e.builtin != null) {
                         placeItem(DashboardItem.TYPE_BUILTIN,
@@ -703,6 +733,7 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     private void showHiddenApps() {
+        if (somethingOpen()) return;
         List<AppEntry> apps = hiddenApps(null);
         if (apps.isEmpty()) return;
         if (hiddenDialog != null) hiddenDialog.dismiss();
@@ -754,6 +785,7 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     private void showAppActions(AppEntry e, View anchor) {
+        if (openDialog != null && openDialog.isShowing()) return;
         LayerDrawable icon = new LayerDrawable(new Drawable[]{new BitmapDrawable(getResources(), e.icon)});
         int size = Math.round(40 * density);
         icon.setLayerSize(0, size, size);

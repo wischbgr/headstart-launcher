@@ -144,7 +144,8 @@ public final class PickerDialog {
         list.setDivider(null);
         list.setOnItemClickListener((parent, view, position, id) -> {
             Row row = adapter.getItem(position);
-            if (!row.header && onPick != null) onPick.onPick(row);
+            // isShowing: ignore the second tap of a double tap after the first one closed us.
+            if (!row.header && onPick != null && isShowing()) onPick.onPick(row);
         });
         body.addView(list, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

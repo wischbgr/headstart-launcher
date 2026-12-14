@@ -97,6 +97,10 @@ public final class ActionController {
     private String appFilter = "";
     private int appPosition;
 
+    public boolean isPickerShowing() {
+        return picker != null && picker.isShowing();
+    }
+
     public void showPicker() {
         PickerDialog dialog = new PickerDialog(activity);
         picker = dialog;
