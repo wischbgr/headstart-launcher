@@ -18,6 +18,7 @@ import java.io.InputStreamReader;
 final class MtkBlocker {
 
     static final String PROP = "persist.vendor.heavy.loading.support";
+    static final String TERMUX = "com.termux";
 
     private static final String K_BOOT = "mtk_blocker_boot";
     private static final String K_BOOT_VALUE = "mtk_blocker_boot_value";
@@ -47,6 +48,11 @@ final class MtkBlocker {
         } catch (IOException e) {
             return "";
         }
+    }
+
+    /** Root shell command that turns the blocker on or off (effective after a reboot). */
+    static String command(boolean on) {
+        return "su -c 'setprop " + PROP + " " + (on ? "1" : "0") + "'";
     }
 
     static boolean isPresent(String value) {

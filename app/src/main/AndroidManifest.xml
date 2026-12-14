@@ -7,8 +7,6 @@
     <!-- GPS widget. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Settings → Head unit: root commands (MediaTek background-app blocker) are run by Termux. -->
-    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <!-- A launcher must see all installed apps and widget providers. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

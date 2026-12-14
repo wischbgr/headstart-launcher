@@ -89,11 +89,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   **Head unit** (only shown if `persist.vendor.heavy.loading.support` can be read, i.e. on the ZQ9109's
   MediaTek firmware): a switch for MediaTek's background-app blocker. With it on (firmware default) the
   firmware force-stops a non-system app whose process ended in the background and won't start its services
-  until one of its activities is opened, which keeps sideloaded live wallpapers from starting. Headstart
-  changes the property as root through Termux's `RUN_COMMAND` service (`settings/TermuxRoot.java`, permission
-  `com.termux.permission.RUN_COMMAND`; Termux needs `allow-external-apps = true` and root in APatch), checks
-  that it really changed, and offers to reboot, since the firmware only reads it at boot. Failures show Termux's
-  error and the setup steps.
+  until one of its activities is opened, which keeps sideloaded live wallpapers from starting. Tapping the row
+  copies the root command that flips it (`su -c 'setprop persist.vendor.heavy.loading.support 0|1'`), opens
+  Termux to paste it in and shows a toast. The firmware only reads the property at boot, so the row notes a
+  pending change until the next reboot.
 
 ## Design decisions (agreed 2026-12-14)
 

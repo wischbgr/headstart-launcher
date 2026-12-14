@@ -84,22 +84,9 @@
     <string name="mtk_blocker">MediaTek background-app blocker</string>
     <string name="mtk_blocker_on">On (firmware default): apps whose process ended in the background are force-stopped and kept from restarting. Stops some live wallpapers from starting.</string>
     <string name="mtk_blocker_off">Off: apps can restart in the background, like on stock Android (may use more RAM).</string>
-    <string name="mtk_blocker_busy">Changing it through Termux…</string>
+    <string name="mtk_blocker_copied">Copied: %1$s\nPaste it in Termux, then reboot.</string>
+    <string name="mtk_blocker_copied_no_termux">Copied: %1$s\nTermux isn\'t installed: run it in any root shell, then reboot.</string>
     <string name="mtk_blocker_reboot_pending">Changed: takes effect after a reboot.</string>
-    <string name="mtk_blocker_failed">Couldn\'t change the blocker</string>
-    <string name="mtk_blocker_reboot_title">Reboot now?</string>
-    <string name="mtk_blocker_reboot_message">The head unit only reads this setting when it starts, so the change takes effect after a reboot.</string>
-    <string name="reboot_now">Reboot</string>
-    <string name="later">Later</string>
-    <string name="termux_missing_title">Termux isn\'t installed</string>
-    <string name="termux_missing">Headstart changes this setting as root through Termux. Install Termux (F-Droid or GitHub build), allow it root access and try again.</string>
-    <string name="termux_permission_title">Termux permission needed</string>
-    <string name="termux_permission">Headstart needs the permission \"Run commands in Termux environment\" to send the command to Termux. Grant it in Android\'s app settings under Headstart → Permissions.</string>
-    <string name="open_app_settings">App settings</string>
-    <string name="termux_no_answer">Termux didn\'t run the command within 15 seconds.</string>
-    <string name="termux_no_root">Termux has no root access.</string>
-    <string name="termux_exit">The command failed (exit code %1$d): %2$s</string>
-    <string name="termux_setup_help">%1$s\n\nTermux needs:\n• allow-external-apps = true in ~/.termux/termux.properties. In Termux, run:\necho allow-external-apps=true &gt;&gt; ~/.termux/termux.properties\ntermux-reload-settings\n• Root access: allow Termux in APatch → Superuser (or your root manager).</string>
     <string name="section_debug">Debug</string>
     <string name="show_fps">Show FPS / jank overlay</string>
     <string name="version">Version</string>

@@ -1,12 +1,9 @@
 package de.wischbgr.headstart.settings;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.SystemClock;
-import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,21 +38,7 @@ public class SettingsActivity extends AppCompatActivity {
     private LinearLayout list;
     private final List<Runnable> refreshers = new ArrayList<>();
 
-    private final Handler main = new Handler(Looper.getMainLooper());
     private MtkBlocker blocker;
-    /** Run after Termux's RUN_COMMAND permission was granted. */
-    private Runnable afterTermuxPermission;
-    /** A blocker change is running through Termux. */
-    private boolean blockerBusy;
-
-    private final ActivityResultLauncher<String> requestTermux = registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(), granted -> {
-                Runnable next = afterTermuxPermission;
-                afterTermuxPermission = null;
-                if (granted && next != null) next.run();
-                else if (!granted) termuxPermissionDialog();
-                refreshAll();
-            });
 
     private final ActivityResultLauncher<String[]> pickImage = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
@@ -142,128 +125,34 @@ public class SettingsActivity extends AppCompatActivity {
         ((TextView) v.findViewById(R.id.title)).setText(R.string.mtk_blocker);
         TextView sum = v.findViewById(R.id.summary);
         MaterialSwitch sw = v.findViewById(R.id.toggle);
-        // The switch only shows the state; changes go through Termux and may fail.
+        // The switch only shows the state; the change itself is a root command run in Termux.
         sw.setClickable(false);
         sw.setFocusable(false);
         refreshers.add(() -> {
             String value = MtkBlocker.read();
             sw.setChecked(MtkBlocker.isOn(value));
-            sw.setEnabled(!blockerBusy);
-            v.setEnabled(!blockerBusy);
-            String text = getString(blockerBusy ? R.string.mtk_blocker_busy
-                    : MtkBlocker.isOn(value) ? R.string.mtk_blocker_on : R.string.mtk_blocker_off);
-            if (!blockerBusy && blocker.needsReboot(value)) text += "\n" + getString(R.string.mtk_blocker_reboot_pending);
+            String text = getString(MtkBlocker.isOn(value) ? R.string.mtk_blocker_on : R.string.mtk_blocker_off);
+            if (blocker.needsReboot(value)) text += "\n" + getString(R.string.mtk_blocker_reboot_pending);
             sum.setText(text);
         });
-        v.setOnClickListener(x -> {
-            if (!blockerBusy) setBlocker(!MtkBlocker.isOn(MtkBlocker.read()));
-        });
+        v.setOnClickListener(x -> copyBlockerCommand());
         list.addView(v);
     }
 
-    private void setBlocker(boolean on) {
-        if (!TermuxRoot.isInstalled(this)) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.termux_missing_title)
-                    .setMessage(R.string.termux_missing)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
-            return;
+    /** Copies the root command that flips the blocker and opens Termux to paste it. */
+    private void copyBlockerCommand() {
+        String value = MtkBlocker.read();
+        String command = MtkBlocker.command(!MtkBlocker.isOn(value));
+        blocker.beforeChange(value);
+        ClipboardManager cm = getSystemService(ClipboardManager.class);
+        cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.mtk_blocker), command));
+        Intent termux = getPackageManager().getLaunchIntentForPackage(MtkBlocker.TERMUX);
+        if (termux != null) {
+            startActivity(termux);
+            Toast.makeText(this, getString(R.string.mtk_blocker_copied, command), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, getString(R.string.mtk_blocker_copied_no_termux, command), Toast.LENGTH_LONG).show();
         }
-        if (!TermuxRoot.hasPermission(this)) {
-            afterTermuxPermission = () -> setBlocker(on);
-            requestTermux.launch(TermuxRoot.PERMISSION);
-            return;
-        }
-        String target = on ? "1" : "0";
-        String before = MtkBlocker.read();
-        blocker.beforeChange(before);
-        blockerBusy = true;
-        refreshAll();
-
-        long deadline = SystemClock.uptimeMillis() + 15_000;
-        Runnable[] stop = new Runnable[1];
-        // Success = the property really changed; Termux's result (if any) explains failures.
-        Runnable poll = new Runnable() {
-            @Override
-            public void run() {
-                if (!blockerBusy) return;
-                if (target.equals(MtkBlocker.read())) {
-                    finishBlocker(stop[0], null);
-                    if (blocker.needsReboot(target)) rebootDialog();
-                } else if (SystemClock.uptimeMillis() > deadline) {
-                    finishBlocker(stop[0], getString(R.string.termux_no_answer));
-                } else {
-                    main.postDelayed(this, 300);
-                }
-            }
-        };
-        try {
-            stop[0] = TermuxRoot.run(this, "setprop " + MtkBlocker.PROP + " " + target,
-                    (exit, out, err, error) -> {
-                        if (!blockerBusy) return;
-                        if (error != null) {
-                            finishBlocker(stop[0], error);
-                        } else if (exit != 0) {
-                            finishBlocker(stop[0], exit == TermuxRoot.EXIT_NO_SU
-                                    ? getString(R.string.termux_no_root)
-                                    : getString(R.string.termux_exit, exit, (err + "\n" + out).trim()));
-                        } else {
-                            main.removeCallbacks(poll);
-                            main.post(poll); // check the property right away
-                        }
-                    });
-        } catch (RuntimeException e) {
-            finishBlocker(null, e.getMessage() != null ? e.getMessage() : e.toString());
-            return;
-        }
-        main.postDelayed(poll, 300);
-    }
-
-    /** Ends a change; {@code error} != null shows what went wrong and how to set Termux up. */
-    private void finishBlocker(Runnable stopWaiting, String error) {
-        blockerBusy = false;
-        if (stopWaiting != null) stopWaiting.run();
-        refreshAll();
-        if (error == null || isFinishing()) return;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.mtk_blocker_failed)
-                .setMessage(getString(R.string.termux_setup_help, error))
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
-    }
-
-    private void rebootDialog() {
-        if (isFinishing()) return;
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.mtk_blocker_reboot_title)
-                .setMessage(R.string.mtk_blocker_reboot_message)
-                .setPositiveButton(R.string.reboot_now, (d, w) -> {
-                    try {
-                        TermuxRoot.run(this, "reboot", null);
-                    } catch (RuntimeException e) {
-                        Toast.makeText(this, e.toString(), Toast.LENGTH_LONG).show();
-                    }
-                })
-                .setNegativeButton(R.string.later, null)
-                .show();
-    }
-
-    private void termuxPermissionDialog() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.termux_permission_title)
-                .setMessage(R.string.termux_permission)
-                .setPositiveButton(R.string.open_app_settings, (d, w) -> startActivity(
-                        new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", getPackageName(), null))))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    @Override
-    protected void onDestroy() {
-        main.removeCallbacksAndMessages(null);
-        super.onDestroy();
     }
 
     private void refreshAll() {
