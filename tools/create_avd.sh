@@ -1,6 +1,6 @@
 #!/bin/sh
 # Creates the "Headstart_1600x600" AVD (Android 10 / API 29, 1600x600 @ 240 dpi, landscape)
-# without avdmanager. Needs the system image installed via Android Studio's SDK Manager.
+# without avdmanager. No navigation bar (hw.mainKeys=yes), like the head unit. Needs the system image installed via Android Studio's SDK Manager.
 # Usage: tools/create_avd.sh [image-dir-relative-to-sdk]
 set -e
 SDK="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
@@ -35,11 +35,12 @@ tag.id=$TAG
 hw.lcd.width=1600
 hw.lcd.height=600
 hw.lcd.density=240
+hw.lcd.vsync=120
 hw.initialOrientation=landscape
 hw.keyboard=yes
 hw.gpu.enabled=yes
 hw.gpu.mode=host
-hw.mainKeys=no
+hw.mainKeys=yes
 showDeviceFrame=no
 skin.dynamic=yes
 skin.name=1600x600
