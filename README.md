@@ -90,9 +90,11 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   MediaTek firmware): a switch for MediaTek's background-app blocker. With it on (firmware default) the
   firmware force-stops a non-system app whose process ended in the background and won't start its services
   until one of its activities is opened, which keeps sideloaded live wallpapers from starting. Tapping the row
-  copies the root command that flips it (`su -c 'setprop persist.vendor.heavy.loading.support 0|1'`), opens
-  Termux to paste it in and shows a toast. The firmware only reads the property at boot, so the row notes a
-  pending change until the next reboot.
+  flips it with Headstart's own root if allowed (APatch → Superuser; `su -c setprop …` on a background thread,
+  checked by reading the property back) and offers to reboot. Without root (su missing or denied) it copies the
+  command (`su -c 'setprop persist.vendor.heavy.loading.support 0|1'`), opens Termux to paste it in and shows
+  a toast. su is only ever called on that tap. The firmware only reads the property at boot, so the row notes
+  a pending change until the next reboot.
 
 ## Design decisions (agreed 2026-12-14)
 

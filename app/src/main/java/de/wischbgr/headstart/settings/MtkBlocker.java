@@ -7,6 +7,7 @@ import android.provider.Settings;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.concurrent.TimeUnit;
 
 /**
  * MediaTek's "heavy loading" background-app blocker (AmsExtImpl in mediatek-services.jar): with
@@ -53,6 +54,33 @@ final class MtkBlocker {
     /** Root shell command that turns the blocker on or off (effective after a reboot). */
     static String command(boolean on) {
         return "su -c 'setprop " + PROP + " " + (on ? "1" : "0") + "'";
+    }
+
+    /**
+     * Sets the property with Headstart's own root (e.g. allowed in APatch → Superuser). Blocking:
+     * call off the main thread. Returns false if su is missing, denied or the value didn't change.
+     */
+    static boolean setWithRoot(boolean on) {
+        String target = on ? "1" : "0";
+        return runRoot("setprop " + PROP + " " + target) && target.equals(read());
+    }
+
+    /** Runs {@code command} via su; true if it exited with 0 within 10 s. Blocking. */
+    static boolean runRoot(String command) {
+        Process p = null;
+        try {
+            p = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            if (!p.waitFor(10, TimeUnit.SECONDS)) return false;
+            return p.exitValue() == 0;
+        } catch (IOException e) {
+            return false; // no su, or not allowed (APatch denies exec)
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            if (p != null) p.destroy();
+        }
     }
 
     static boolean isPresent(String value) {

@@ -23,6 +23,8 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -39,6 +41,9 @@ public class SettingsActivity extends AppCompatActivity {
     private final List<Runnable> refreshers = new ArrayList<>();
 
     private MtkBlocker blocker;
+    /** A root change of the blocker is running. */
+    private boolean blockerBusy;
+    private final ExecutorService rootExecutor = Executors.newSingleThreadExecutor();
 
     private final ActivityResultLauncher<String[]> pickImage = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
@@ -131,19 +136,57 @@ public class SettingsActivity extends AppCompatActivity {
         refreshers.add(() -> {
             String value = MtkBlocker.read();
             sw.setChecked(MtkBlocker.isOn(value));
-            String text = getString(MtkBlocker.isOn(value) ? R.string.mtk_blocker_on : R.string.mtk_blocker_off);
-            if (blocker.needsReboot(value)) text += "\n" + getString(R.string.mtk_blocker_reboot_pending);
+            String text = getString(blockerBusy ? R.string.mtk_blocker_busy
+                    : MtkBlocker.isOn(value) ? R.string.mtk_blocker_on : R.string.mtk_blocker_off);
+            if (!blockerBusy && blocker.needsReboot(value)) text += "\n" + getString(R.string.mtk_blocker_reboot_pending);
             sum.setText(text);
         });
-        v.setOnClickListener(x -> copyBlockerCommand());
+        v.setOnClickListener(x -> toggleBlocker());
         list.addView(v);
     }
 
-    /** Copies the root command that flips the blocker and opens Termux to paste it. */
-    private void copyBlockerCommand() {
+    /** Flips the blocker with Headstart's own root if allowed, else hands the command to Termux. */
+    private void toggleBlocker() {
+        if (blockerBusy) return;
         String value = MtkBlocker.read();
-        String command = MtkBlocker.command(!MtkBlocker.isOn(value));
+        boolean on = !MtkBlocker.isOn(value);
         blocker.beforeChange(value);
+        blockerBusy = true;
+        refreshAll();
+        rootExecutor.execute(() -> {
+            boolean done = MtkBlocker.setWithRoot(on);
+            runOnUiThread(() -> {
+                blockerBusy = false;
+                if (isDestroyed()) return;
+                refreshAll();
+                if (!done) {
+                    copyBlockerCommand(on);
+                } else if (blocker.needsReboot(MtkBlocker.read())) {
+                    rebootDialog(on);
+                } else {
+                    Toast.makeText(this, on ? R.string.mtk_blocker_now_on : R.string.mtk_blocker_now_off,
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private void rebootDialog(boolean on) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(on ? R.string.mtk_blocker_now_on : R.string.mtk_blocker_now_off)
+                .setMessage(R.string.mtk_blocker_reboot_message)
+                .setPositiveButton(R.string.reboot_now, (d, w) -> rootExecutor.execute(() -> {
+                    if (!MtkBlocker.runRoot("reboot")) {
+                        runOnUiThread(() -> Toast.makeText(this, R.string.reboot_failed, Toast.LENGTH_LONG).show());
+                    }
+                }))
+                .setNegativeButton(R.string.later, null)
+                .show();
+    }
+
+    /** Fallback without root: copies the command that sets the blocker and opens Termux to paste it. */
+    private void copyBlockerCommand(boolean on) {
+        String command = MtkBlocker.command(on);
         ClipboardManager cm = getSystemService(ClipboardManager.class);
         cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.mtk_blocker), command));
         Intent termux = getPackageManager().getLaunchIntentForPackage(MtkBlocker.TERMUX);
@@ -153,6 +196,12 @@ public class SettingsActivity extends AppCompatActivity {
         } else {
             Toast.makeText(this, getString(R.string.mtk_blocker_copied_no_termux, command), Toast.LENGTH_LONG).show();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        rootExecutor.shutdown();
+        super.onDestroy();
     }
 
     private void refreshAll() {

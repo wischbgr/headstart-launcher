@@ -84,8 +84,15 @@
     <string name="mtk_blocker">MediaTek background-app blocker</string>
     <string name="mtk_blocker_on">On (firmware default): apps whose process ended in the background are force-stopped and kept from restarting. Stops some live wallpapers from starting.</string>
     <string name="mtk_blocker_off">Off: apps can restart in the background, like on stock Android (may use more RAM).</string>
-    <string name="mtk_blocker_copied">Copied: %1$s\nPaste it in Termux, then reboot.</string>
-    <string name="mtk_blocker_copied_no_termux">Copied: %1$s\nTermux isn\'t installed: run it in any root shell, then reboot.</string>
+    <string name="mtk_blocker_busy">Changing it with root…</string>
+    <string name="mtk_blocker_now_on">Blocker turned on</string>
+    <string name="mtk_blocker_now_off">Blocker turned off</string>
+    <string name="mtk_blocker_reboot_message">The head unit only reads this setting when it starts, so the change takes effect after a reboot. Reboot now?</string>
+    <string name="reboot_now">Reboot</string>
+    <string name="later">Later</string>
+    <string name="reboot_failed">Couldn\'t reboot with root; reboot the head unit yourself.</string>
+    <string name="mtk_blocker_copied">No root for Headstart. Copied: %1$s\nPaste it in Termux, then reboot.</string>
+    <string name="mtk_blocker_copied_no_termux">No root for Headstart and no Termux. Copied: %1$s\nRun it in any root shell, then reboot.</string>
     <string name="mtk_blocker_reboot_pending">Changed: takes effect after a reboot.</string>
     <string name="section_debug">Debug</string>
     <string name="show_fps">Show FPS / jank overlay</string>
