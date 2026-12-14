@@ -50,6 +50,10 @@ public class DashboardView extends ViewGroup {
 
         /** Edit-mode selection changed; null = nothing selected. */
         void onSelectionChanged(DashboardItem selected);
+
+        /** Outside edit mode: a tap on empty space (no item took it); screen coordinates. */
+        default void onEmptyTap(int screenX, int screenY) {
+        }
     }
 
     public interface ViewFactory {
@@ -412,9 +416,28 @@ public class DashboardView extends ViewGroup {
         return editMode;
     }
 
+    /** Outside edit mode only taps on empty space reach us; they are reported, e.g. for the wallpaper. */
+    private float emptyDownX, emptyDownY;
+
+    private boolean emptyTouch(MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                emptyDownX = ev.getRawX();
+                emptyDownY = ev.getRawY();
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (Math.hypot(ev.getRawX() - emptyDownX, ev.getRawY() - emptyDownY) < touchSlop) {
+                    listener.onEmptyTap(Math.round(ev.getRawX()), Math.round(ev.getRawY()));
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
-        if (!editMode) return false;
+        if (!editMode) return listener != null && emptyTouch(ev);
         float x = ev.getX();
         float y = ev.getY();
         switch (ev.getActionMasked()) {

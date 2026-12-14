@@ -78,6 +78,13 @@ public class SettingsActivity extends AppCompatActivity {
         row(R.string.bg_image, () -> Prefs.BG_IMAGE.equals(prefs.getBgMode())
                         ? getString(R.string.bg_image_active) : getString(R.string.bg_image_summary),
                 v -> pickImage.launch(new String[]{"image/*"}));
+        row(R.string.bg_system, () -> prefs.isBgSystem()
+                        ? getString(R.string.bg_system_active) : getString(R.string.bg_system_summary),
+                v -> {
+                    prefs.setBgSystem();
+                    refreshAll();
+                    chooseWallpaper();
+                });
 
         section(R.string.section_debug);
         switchRow(R.string.show_fps, prefs::isShowFps, prefs::setShowFps);
@@ -88,6 +95,16 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         refreshAll();
+    }
+
+    /** Android's wallpaper chooser (gallery, wallpapers, live wallpapers, …). */
+    private void chooseWallpaper() {
+        Intent pick = new Intent(Intent.ACTION_SET_WALLPAPER);
+        try {
+            startActivity(Intent.createChooser(pick, getString(R.string.bg_system_choose)));
+        } catch (android.content.ActivityNotFoundException e) {
+            android.widget.Toast.makeText(this, R.string.bg_system_no_picker, android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void refreshAll() {

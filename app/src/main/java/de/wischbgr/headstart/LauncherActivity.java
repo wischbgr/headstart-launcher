@@ -1,6 +1,7 @@
 package de.wischbgr.headstart;
 
 import android.app.ActivityOptions;
+import android.app.WallpaperManager;
 import android.app.Dialog;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -17,6 +18,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -27,6 +29,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -203,6 +206,7 @@ public class LauncherActivity extends AppCompatActivity
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 indicator.setPosition(position + positionOffset);
+                updateWallpaperOffset(position + positionOffset);
             }
 
             @Override
@@ -963,8 +967,47 @@ public class LauncherActivity extends AppCompatActivity
                 if (bm != null) d = new CenterCropDrawable(bm);
             }
         }
+        boolean system = prefs.isBgSystem();
+        // The window's surface is only see-through if it is created that way: switching between
+        // the system wallpaper and an own background at runtime needs a fresh window (otherwise
+        // frames aren't cleared and moving content leaves trails).
+        if (bgSystemApplied != null && bgSystemApplied != system) {
+            recreate();
+            return;
+        }
+        bgSystemApplied = system;
+        if (system) {
+            // See-through window over Android's wallpaper (static or live).
+            d = new ColorDrawable(Color.TRANSPARENT);
+            getWindow().setFormat(PixelFormat.TRANSLUCENT);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+            getWindow().setFormat(PixelFormat.OPAQUE);
+        }
         if (d == null) d = new ColorDrawable(prefs.getBgColor() | Color.BLACK);
         getWindow().setBackgroundDrawable(d);
+        if (system) pager.post(() -> updateWallpaperOffset(pager.getCurrentItem()));
+    }
+
+    /** Background mode the window was set up for; null until the first applyBackground. */
+    private Boolean bgSystemApplied;
+
+    /** Tells the wallpaper which page is shown (0 = dashboard … 1 = last drawer page), for parallax. */
+    private void updateWallpaperOffset(float page) {
+        if (!prefs.isBgSystem() || pager.getWindowToken() == null || pager.getAdapter() == null) return;
+        int n = pager.getAdapter().getItemCount();
+        WallpaperManager wm = WallpaperManager.getInstance(this);
+        wm.setWallpaperOffsetSteps(n > 1 ? 1f / (n - 1) : 1f, 1f);
+        wm.setWallpaperOffsets(pager.getWindowToken(), n > 1 ? page / (n - 1) : 0.5f, 0.5f);
+    }
+
+    /** Taps on empty dashboard space go to a live wallpaper (some react to them). */
+    @Override
+    public void onEmptyTap(int screenX, int screenY) {
+        if (!prefs.isBgSystem() || dashboard.getWindowToken() == null) return;
+        WallpaperManager.getInstance(this).sendWallpaperCommand(dashboard.getWindowToken(),
+                WallpaperManager.COMMAND_TAP, screenX, screenY, 0, null);
     }
 
     private void updateFpsOverlay() {

@@ -31,6 +31,8 @@ public final class Prefs {
 
     public static final String BG_COLOR = "color";
     public static final String BG_IMAGE = "image";
+    /** Android's wallpaper (static or live) behind a see-through launcher window. */
+    public static final String BG_SYSTEM = "system";
 
     public static final int DEFAULT_GRID_COLS = 48;
     public static final int DEFAULT_GRID_ROWS = 18;
@@ -115,6 +117,14 @@ public final class Prefs {
 
     public void setBgColor(int color) {
         sp.edit().putInt(K_BG_COLOR, color).putString(K_BG_MODE, BG_COLOR).apply();
+    }
+
+    public void setBgSystem() {
+        sp.edit().putString(K_BG_MODE, BG_SYSTEM).apply();
+    }
+
+    public boolean isBgSystem() {
+        return BG_SYSTEM.equals(getBgMode());
     }
 
     /** Call after a new background image has been written to {@link #backgroundFile}. */

@@ -81,7 +81,11 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
   from the card also switches the source.
 - **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
-  hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
+  hidden apps, background (solid colour, image with a crop dialog, or **System wallpaper (also live)**),
+  FPS/jank overlay. "System wallpaper" makes the launcher window see-through over Android's wallpaper and opens
+  Android's wallpaper chooser (incl. the live wallpaper picker). Page swipes set the wallpaper offsets (parallax),
+  taps on empty dashboard space are sent to the wallpaper (`COMMAND_TAP`). Switching into or out of this mode
+  recreates the activity: the window surface is only see-through if it is created that way.
 
 ## Design decisions (agreed 2026-12-14)
 
@@ -103,6 +107,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - Icons are rendered once to **HARDWARE bitmaps** (GPU upload at load time), and `AppIconView` draws
   bitmap + text directly (no child views).
 - The background is the **window background** (one opaque layer); pages have no backgrounds (no overdraw).
+  With the system wallpaper the window is translucent and the wallpaper is a second layer (a live one renders
+  all the time), so that mode costs more GPU time.
 - The dashboard page is one long-lived view: widgets are not recreated while paging.
 - The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
 

@@ -75,6 +75,11 @@
     <string name="bg_image_summary">Pick an image and crop it to the screen</string>
     <string name="bg_image_active">Active · tap to pick another image</string>
     <string name="active_value">Active · %s</string>
+    <string name="bg_system">System wallpaper (also live)</string>
+    <string name="bg_system_summary">Show Android\'s wallpaper; tap to use it and pick one</string>
+    <string name="bg_system_active">Active · tap to pick another wallpaper</string>
+    <string name="bg_system_choose">Choose wallpaper</string>
+    <string name="bg_system_no_picker">No wallpaper picker installed</string>
     <string name="section_debug">Debug</string>
     <string name="show_fps">Show FPS / jank overlay</string>
     <string name="version">Version</string>
