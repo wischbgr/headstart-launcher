@@ -61,6 +61,7 @@ import de.wischbgr.headstart.ui.DashboardView;
 import de.wischbgr.headstart.ui.FpsMeter;
 import de.wischbgr.headstart.ui.PageIndicator;
 import de.wischbgr.headstart.ui.PagesAdapter;
+import de.wischbgr.headstart.widget.WidgetContext;
 import de.wischbgr.headstart.widget.BuiltinWidget;
 import de.wischbgr.headstart.widget.BuiltinWidgets;
 import de.wischbgr.headstart.widget.WidgetPickerAdapter;
@@ -89,6 +90,8 @@ public class LauncherActivity extends AppCompatActivity
     private LauncherApps launcherApps;
     private AppWidgetManager widgetManager;
     private AppWidgetHost widgetHost;
+    /** Inflates widget layouts without AppCompat's view substitution (see WidgetContext). */
+    private WidgetContext widgetContext;
 
     private ViewPager2 pager;
     private PagesAdapter adapter;
@@ -120,6 +123,7 @@ public class LauncherActivity extends AppCompatActivity
         launcherApps = getSystemService(LauncherApps.class);
         widgetManager = AppWidgetManager.getInstance(this);
         widgetHost = new AppWidgetHost(getApplicationContext(), WIDGET_HOST_ID);
+        widgetContext = new WidgetContext(this);
         if (savedInstanceState != null) pendingWidgetId = savedInstanceState.getInt(STATE_PENDING_WIDGET, -1);
 
         // Draw the background behind the system bars; content stays inside them.
@@ -290,7 +294,7 @@ public class LauncherActivity extends AppCompatActivity
             case DashboardItem.TYPE_WIDGET: {
                 AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(item.widgetId);
                 if (info == null) return placeholder(getString(R.string.widget_unavailable));
-                return widgetHost.createView(this, item.widgetId, info);
+                return widgetHost.createView(widgetContext, item.widgetId, info);
             }
             case DashboardItem.TYPE_BUILTIN: {
                 BuiltinWidget bw = BuiltinWidgets.find(item.builtin);
