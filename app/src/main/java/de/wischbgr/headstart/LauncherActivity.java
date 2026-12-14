@@ -1,0 +1,610 @@
+package de.wischbgr.headstart;
+
+import android.app.ActivityOptions;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.LauncherApps;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ImageButton;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.viewpager2.widget.ViewPager2;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import de.wischbgr.headstart.model.AppEntry;
+import de.wischbgr.headstart.model.AppRepository;
+import de.wischbgr.headstart.model.DashboardItem;
+import de.wischbgr.headstart.model.DashboardStore;
+import de.wischbgr.headstart.settings.SettingsActivity;
+import de.wischbgr.headstart.ui.AppIconView;
+import de.wischbgr.headstart.ui.AppPickerAdapter;
+import de.wischbgr.headstart.ui.CenterCropDrawable;
+import de.wischbgr.headstart.ui.DashboardView;
+import de.wischbgr.headstart.ui.FpsMeter;
+import de.wischbgr.headstart.ui.PageIndicator;
+import de.wischbgr.headstart.ui.PagesAdapter;
+import de.wischbgr.headstart.widget.BuiltinWidget;
+import de.wischbgr.headstart.widget.BuiltinWidgets;
+import de.wischbgr.headstart.widget.WidgetPickerAdapter;
+
+/**
+ * The home screen. Page 0 is the dashboard (free grid of apps and widgets); swiping left shows
+ * the alphabetical app drawer pages.
+ */
+public class LauncherActivity extends AppCompatActivity
+        implements DashboardView.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
+
+    private static final String TAG = "Headstart";
+    private static final int WIDGET_HOST_ID = 0x4853;
+    private static final int REQ_BIND_WIDGET = 101;
+    private static final int REQ_CONFIGURE_WIDGET = 102;
+    private static final String STATE_PENDING_WIDGET = "pending_widget";
+    /** Default size of an app shortcut on the dashboard. */
+    private static final int APP_TILE_DP = 96;
+    /** Target cell size used to derive the automatic drawer grid. */
+    private static final int DRAWER_CELL_W_DP = 112;
+    private static final int DRAWER_CELL_H_DP = 104;
+
+    private Prefs prefs;
+    private DashboardStore store;
+    private AppRepository repo;
+    private LauncherApps launcherApps;
+    private AppWidgetManager widgetManager;
+    private AppWidgetHost widgetHost;
+
+    private ViewPager2 pager;
+    private PagesAdapter adapter;
+    private DashboardView dashboard;
+    private PageIndicator indicator;
+    private TextView emptyHint;
+    private ImageButton btnEdit, btnSettings, btnAddApp, btnAddWidget, btnDone;
+    private TextView fpsView;
+    private FpsMeter fpsMeter;
+
+    private boolean editMode;
+    private int pendingWidgetId = -1;
+    private AlertDialog openDialog;
+    private int pagerW, pagerH;
+    private float density;
+
+    private final AppRepository.Listener appsListener = apps -> onAppsChanged();
+    private final AppRepository.RemovalListener removalListener = this::onPackageRemoved;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        HeadstartApp app = HeadstartApp.get();
+        prefs = app.prefs();
+        store = app.dashboard();
+        repo = app.apps();
+        density = getResources().getDisplayMetrics().density;
+        launcherApps = getSystemService(LauncherApps.class);
+        widgetManager = AppWidgetManager.getInstance(this);
+        widgetHost = new AppWidgetHost(getApplicationContext(), WIDGET_HOST_ID);
+        if (savedInstanceState != null) pendingWidgetId = savedInstanceState.getInt(STATE_PENDING_WIDGET, -1);
+
+        // Draw the background behind the system bars; content stays inside them.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        setContentView(R.layout.activity_launcher);
+        View root = findViewById(R.id.root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+
+        View dashboardPage = getLayoutInflater().inflate(R.layout.page_dashboard, null, false);
+        dashboard = dashboardPage.findViewById(R.id.dashboard);
+        emptyHint = dashboardPage.findViewById(R.id.empty_hint);
+        btnEdit = dashboardPage.findViewById(R.id.btn_edit);
+        btnSettings = dashboardPage.findViewById(R.id.btn_settings);
+        btnAddApp = dashboardPage.findViewById(R.id.btn_add_app);
+        btnAddWidget = dashboardPage.findViewById(R.id.btn_add_widget);
+        btnDone = dashboardPage.findViewById(R.id.btn_done);
+
+        pager = findViewById(R.id.pager);
+        indicator = findViewById(R.id.indicator);
+        fpsView = findViewById(R.id.fps);
+
+        int pad = Math.round(16 * density);
+        adapter = new PagesAdapter(dashboardPage, this::bindDrawerIcon,
+                new int[]{pad, Math.round(8 * density), pad, Math.round(24 * density)});
+        pager.setAdapter(adapter);
+        pager.setOffscreenPageLimit(1);
+        pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+                indicator.setPosition(position + positionOffset);
+            }
+        });
+        pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != pagerW || b - t != pagerH) {
+                pagerW = r - l;
+                pagerH = b - t;
+                v.post(this::updateDrawer);
+            }
+        });
+
+        dashboard.setListener(this);
+        dashboard.setGrid(store.getCols(), store.getRows());
+        syncDashboard();
+
+        btnEdit.setOnClickListener(v -> setEditMode(true));
+        btnDone.setOnClickListener(v -> setEditMode(false));
+        btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        btnAddApp.setOnClickListener(v -> showAppPicker());
+        btnAddWidget.setOnClickListener(v -> showWidgetPicker());
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // A launcher never finishes on back.
+                if (editMode) setEditMode(false);
+                else if (pager.getCurrentItem() != 0) pager.setCurrentItem(0, true);
+            }
+        });
+
+        applyBackground();
+        updateFpsOverlay();
+        repo.addListener(appsListener);
+        repo.addRemovalListener(removalListener);
+        prefs.sp().registerOnSharedPreferenceChangeListener(this);
+        if (repo.isLoaded()) onAppsChanged();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        widgetHost.startListening();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        try {
+            widgetHost.stopListening();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "stopListening failed", e);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        repo.removeListener(appsListener);
+        repo.removeRemovalListener(removalListener);
+        prefs.sp().unregisterOnSharedPreferenceChangeListener(this);
+        if (fpsMeter != null) fpsMeter.stop();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_PENDING_WIDGET, pendingWidgetId);
+    }
+
+    /** Home pressed while we are already running: go back to the dashboard. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            boolean alreadyInFront = hasWindowFocus()
+                    && (intent.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0;
+            if (openDialog != null) openDialog.dismiss();
+            if (editMode) setEditMode(false);
+            pager.setCurrentItem(0, alreadyInFront);
+        }
+    }
+
+    // ------------------------------------------------------------------ dashboard
+
+    private void syncDashboard() {
+        dashboard.setItems(store.getItems(), this::createItemView);
+        updateEmptyHint();
+    }
+
+    private void updateEmptyHint() {
+        emptyHint.setVisibility(store.getItems().isEmpty() && !editMode ? View.VISIBLE : View.GONE);
+    }
+
+    private View createItemView(DashboardItem item) {
+        switch (item.type) {
+            case DashboardItem.TYPE_APP: {
+                AppIconView v = new AppIconView(this);
+                v.setShowLabel(prefs.isShowLabels());
+                bindDashboardIcon(v, item);
+                // Dashboard icons only launch. App info / uninstall live in the drawer.
+                v.setOnClickListener(x -> launch(v.getEntry(), v));
+                return v;
+            }
+            case DashboardItem.TYPE_WIDGET: {
+                AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(item.widgetId);
+                if (info == null) return placeholder(getString(R.string.widget_unavailable));
+                return widgetHost.createView(this, item.widgetId, info);
+            }
+            case DashboardItem.TYPE_BUILTIN: {
+                BuiltinWidget bw = BuiltinWidgets.find(item.builtin);
+                return bw != null ? bw.createView(this) : placeholder(getString(R.string.widget_unavailable));
+            }
+            default:
+                return placeholder("?");
+        }
+    }
+
+    private void bindDashboardIcon(AppIconView v, DashboardItem item) {
+        AppEntry e = repo.find(item.component);
+        v.bind(e, item.packageName());
+    }
+
+    private View placeholder(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setGravity(Gravity.CENTER);
+        tv.setTextColor(0xAAFFFFFF);
+        tv.setBackgroundResource(R.drawable.bg_placeholder);
+        return tv;
+    }
+
+    @Override
+    public void onItemChanged(DashboardItem item) {
+        store.save();
+    }
+
+    @Override
+    public void onItemDeleteRequested(DashboardItem item) {
+        if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
+        store.remove(item);
+        syncDashboard();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onItemSizeChanged(DashboardItem item, View view, int widthPx, int heightPx) {
+        if (view instanceof AppWidgetHostView) {
+            int w = Math.round(widthPx / density);
+            int h = Math.round(heightPx / density);
+            ((AppWidgetHostView) view).updateAppWidgetSize(new Bundle(), w, h, w, h);
+        }
+    }
+
+    private void setEditMode(boolean on) {
+        editMode = on;
+        dashboard.setEditMode(on);
+        pager.setUserInputEnabled(!on);
+        if (on) pager.setCurrentItem(0, true);
+        int normal = on ? View.GONE : View.VISIBLE;
+        int edit = on ? View.VISIBLE : View.GONE;
+        btnEdit.setVisibility(normal);
+        btnSettings.setVisibility(normal);
+        btnAddApp.setVisibility(edit);
+        btnAddWidget.setVisibility(edit);
+        btnDone.setVisibility(edit);
+        indicator.animate().alpha(on ? 0f : 1f).setDuration(150).start();
+        updateEmptyHint();
+    }
+
+    private int spanX(float px) {
+        return Math.max(1, Math.min(store.getCols(), (int) Math.ceil(px / dashboard.getCellWidth() - 0.01f)));
+    }
+
+    private int spanY(float px) {
+        return Math.max(1, Math.min(store.getRows(), (int) Math.ceil(px / dashboard.getCellHeight() - 0.01f)));
+    }
+
+    /** Adds an item at the first free spot. Returns false (and shows a message) if it doesn't fit. */
+    private boolean placeItem(int type, int w, int h, String component, int widgetId, String builtin) {
+        int[] pos = store.findFree(w, h);
+        if (pos == null) {
+            Toast.makeText(this, R.string.no_space, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        DashboardItem item = new DashboardItem(store.newId(), type, pos[0], pos[1], w, h,
+                component, widgetId, builtin);
+        store.add(item);
+        syncDashboard();
+        dashboard.setSelected(item.id);
+        return true;
+    }
+
+    private void showAppPicker() {
+        List<AppEntry> apps = repo.getApps();
+        AppPickerAdapter a = new AppPickerAdapter(this, apps);
+        openDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.add_app)
+                .setAdapter(a, (d, which) -> {
+                    AppEntry e = a.getItem(which);
+                    float tile = APP_TILE_DP * density;
+                    placeItem(DashboardItem.TYPE_APP, spanX(tile), spanY(tile), e.key, -1, null);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showWidgetPicker() {
+        WidgetPickerAdapter a = new WidgetPickerAdapter(this, widgetManager.getInstalledProviders());
+        openDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.add_widget)
+                .setAdapter(a, (d, which) -> {
+                    WidgetPickerAdapter.Entry e = a.getItem(which);
+                    if (e.builtin != null) {
+                        placeItem(DashboardItem.TYPE_BUILTIN,
+                                spanX(e.builtin.defaultWidthDp() * density),
+                                spanY(e.builtin.defaultHeightDp() * density),
+                                null, -1, e.builtin.kind());
+                    } else {
+                        bindWidget(e.provider);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ AppWidget binding
+
+    @SuppressWarnings("deprecation")
+    private void bindWidget(AppWidgetProviderInfo info) {
+        int id = widgetHost.allocateAppWidgetId();
+        pendingWidgetId = id;
+        if (widgetManager.bindAppWidgetIdIfAllowed(id, info.getProfile(), info.provider, null)) {
+            configureOrAdd(id);
+        } else {
+            // Not allowed yet: the system shows its "allow this launcher to create widgets" dialog.
+            Intent intent = new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.getProfile());
+            try {
+                startActivityForResult(intent, REQ_BIND_WIDGET);
+            } catch (ActivityNotFoundException e) {
+                cancelPendingWidget(id);
+                Toast.makeText(this, R.string.widget_bind_failed, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void configureOrAdd(int id) {
+        AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(id);
+        if (info == null) {
+            cancelPendingWidget(id);
+            return;
+        }
+        if (info.configure != null) {
+            try {
+                widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, REQ_CONFIGURE_WIDGET, null);
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                Log.w(TAG, "Widget configure activity failed, adding without it", e);
+            }
+        }
+        addWidgetItem(id, info);
+    }
+
+    private void addWidgetItem(int id, AppWidgetProviderInfo info) {
+        pendingWidgetId = -1;
+        boolean ok = placeItem(DashboardItem.TYPE_WIDGET, spanX(info.minWidth), spanY(info.minHeight),
+                info.provider.flattenToString(), id, null);
+        if (!ok) widgetHost.deleteAppWidgetId(id);
+    }
+
+    private void cancelPendingWidget(int id) {
+        if (id != -1) widgetHost.deleteAppWidgetId(id);
+        pendingWidgetId = -1;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_BIND_WIDGET && requestCode != REQ_CONFIGURE_WIDGET) return;
+        int id = data != null
+                ? data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+                : pendingWidgetId;
+        if (resultCode != RESULT_OK) {
+            cancelPendingWidget(id);
+            return;
+        }
+        if (requestCode == REQ_BIND_WIDGET) {
+            configureOrAdd(id);
+        } else {
+            AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(id);
+            if (info != null) addWidgetItem(id, info);
+            else cancelPendingWidget(id);
+        }
+    }
+
+    // ------------------------------------------------------------------ app drawer
+
+    private void onAppsChanged() {
+        updateDrawer();
+        for (DashboardItem item : store.getItems()) {
+            if (item.type != DashboardItem.TYPE_APP) continue;
+            View v = dashboard.viewFor(item.id);
+            if (v instanceof AppIconView) bindDashboardIcon((AppIconView) v, item);
+        }
+    }
+
+    private void updateDrawer() {
+        if (pagerW == 0 || pagerH == 0) return;
+        int cols = prefs.getDrawerCols();
+        int rows = prefs.getDrawerRows();
+        if (cols <= 0) cols = Math.max(2, (int) ((pagerW / density - 32) / DRAWER_CELL_W_DP));
+        if (rows <= 0) rows = Math.max(1, (int) ((pagerH / density - 32) / DRAWER_CELL_H_DP));
+        Set<String> hidden = prefs.getHiddenApps();
+        List<AppEntry> visible = new ArrayList<>();
+        for (AppEntry e : repo.getApps()) if (!hidden.contains(e.key)) visible.add(e);
+        adapter.setData(visible, cols, rows);
+        indicator.setPageCount(adapter.getItemCount());
+    }
+
+    private void bindDrawerIcon(AppIconView v, AppEntry e) {
+        v.bind(e, e.label);
+        v.setShowLabel(true);
+        v.setFixedIconSize(Math.round(60 * density));
+        v.setOnClickListener(x -> launch(e, v));
+        v.setOnLongClickListener(x -> {
+            showAppActions(e, v);
+            return true;
+        });
+    }
+
+    private void launch(AppEntry e, View source) {
+        if (e == null) {
+            Toast.makeText(this, R.string.app_not_installed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Rect bounds = new Rect();
+        source.getGlobalVisibleRect(bounds);
+        Bundle opts = ActivityOptions.makeClipRevealAnimation(source, 0, 0,
+                source.getWidth(), source.getHeight()).toBundle();
+        try {
+            launcherApps.startMainActivity(e.component, e.user, bounds, opts);
+        } catch (RuntimeException ex) {
+            Log.w(TAG, "Launch failed: " + e.key, ex);
+            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showAppActions(AppEntry e, View anchor) {
+        LayerDrawable icon = new LayerDrawable(new Drawable[]{new BitmapDrawable(getResources(), e.icon)});
+        int size = Math.round(40 * density);
+        icon.setLayerSize(0, size, size);
+        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
+                .setTitle(e.label)
+                .setIcon(icon)
+                .setMessage(e.packageName())
+                .setNeutralButton(R.string.app_info, (d, w) -> {
+                    Rect bounds = new Rect();
+                    anchor.getGlobalVisibleRect(bounds);
+                    try {
+                        launcherApps.startAppDetailsActivity(e.component, e.user, bounds, null);
+                    } catch (RuntimeException ex) {
+                        Log.w(TAG, "App details failed", ex);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null);
+        if (e.canUninstall()) {
+            b.setPositiveButton(R.string.uninstall, (d, w) -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_DELETE,
+                            Uri.fromParts("package", e.packageName(), null)));
+                } catch (ActivityNotFoundException ex) {
+                    Toast.makeText(this, R.string.uninstall_failed, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        openDialog = b.show();
+    }
+
+    /** An app was really uninstalled (not updated): drop its shortcuts and widgets. */
+    private void onPackageRemoved(String pkg) {
+        boolean changed = false;
+        for (DashboardItem item : new ArrayList<>(store.getItems())) {
+            if (item.type == DashboardItem.TYPE_BUILTIN || !pkg.equals(item.packageName())) continue;
+            if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
+            store.getItems().remove(item);
+            changed = true;
+        }
+        if (changed) {
+            store.save();
+            syncDashboard();
+        }
+    }
+
+    // ------------------------------------------------------------------ settings & background
+
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
+        if (key == null) return;
+        switch (key) {
+            case Prefs.K_GRID_COLS:
+            case Prefs.K_GRID_ROWS:
+                store.setGrid(prefs.getGridCols(), prefs.getGridRows());
+                dashboard.setGrid(store.getCols(), store.getRows());
+                break;
+            case Prefs.K_SHOW_LABELS:
+                for (DashboardItem item : store.getItems()) {
+                    View v = dashboard.viewFor(item.id);
+                    if (v instanceof AppIconView) ((AppIconView) v).setShowLabel(prefs.isShowLabels());
+                }
+                break;
+            case Prefs.K_DRAWER_COLS:
+            case Prefs.K_DRAWER_ROWS:
+            case Prefs.K_HIDDEN:
+                updateDrawer();
+                break;
+            case Prefs.K_BG_MODE:
+            case Prefs.K_BG_COLOR:
+            case Prefs.K_BG_STAMP:
+                applyBackground();
+                break;
+            case Prefs.K_SHOW_FPS:
+                updateFpsOverlay();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * The background is the window background, drawn once by the decor view behind everything
+     * (including the system bars). Pages have no background of their own, so there's no overdraw.
+     */
+    private void applyBackground() {
+        Drawable d = null;
+        if (Prefs.BG_IMAGE.equals(prefs.getBgMode())) {
+            File f = Prefs.backgroundFile(this);
+            if (f.exists()) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.HARDWARE;
+                Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                if (bm != null) d = new CenterCropDrawable(bm);
+            }
+        }
+        if (d == null) d = new ColorDrawable(prefs.getBgColor() | Color.BLACK);
+        getWindow().setBackgroundDrawable(d);
+    }
+
+    private void updateFpsOverlay() {
+        boolean show = prefs.isShowFps();
+        fpsView.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            if (fpsMeter == null) fpsMeter = new FpsMeter(getWindow(), fpsView);
+            fpsMeter.start();
+        } else if (fpsMeter != null) {
+            fpsMeter.stop();
+        }
+    }
+}

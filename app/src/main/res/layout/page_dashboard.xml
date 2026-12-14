@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <de.wischbgr.headstart.ui.DashboardView
+        android:id="@+id/dashboard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/empty_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:shadowColor="#AA000000"
+        android:shadowDy="1"
+        android:shadowRadius="3"
+        android:text="@string/empty_hint"
+        android:textColor="#B3FFFFFF"
+        android:textSize="16sp" />
+
+    <!-- Overlays the grid in the top right corner. -->
+    <LinearLayout
+        android:id="@+id/toolbar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:orientation="horizontal"
+        android:padding="6dp">
+
+        <ImageButton
+            android:id="@+id/btn_add_app"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/add_app"
+            android:src="@drawable/ic_apps"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_add_widget"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/add_widget"
+            android:src="@drawable/ic_widgets"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_done"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/done"
+            android:src="@drawable/ic_check"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_edit"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/edit_layout"
+            android:src="@drawable/ic_edit" />
+
+        <ImageButton
+            android:id="@+id/btn_settings"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/settings"
+            android:src="@drawable/ic_settings" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,5 @@
+<resources>
+    <color name="accent">#FF4FC3F7</color>
+    <color name="default_background">#FF101820</color>
+    <color name="tool_button_bg">#66000000</color>
+</resources>

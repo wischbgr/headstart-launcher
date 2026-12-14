@@ -1,0 +1,67 @@
+# Headstart Launcher
+
+A minimal home screen for Android head units (target: ZQ9109, Android 10, 1600×600 @ 240 dpi, ~80 Hz panel).
+Draft version.
+
+## Build
+
+```sh
+JAVA_HOME=/snap/android-studio/current/jbr ./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell cmd package set-home-activity de.wischbgr.headstart/.LauncherActivity
+```
+
+Or open the folder in Android Studio.
+
+## Emulator (matches the head unit)
+
+An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/create_avd.sh`.
+
+## Features
+
+- **Dashboard** (page 0): a free grid, 48×18 cells by default (changeable in settings). It holds app shortcuts,
+  Android AppWidgets and built-in widgets.
+- **App drawer**: swipe left. Apps are sorted alphabetically, as many grid pages as needed.
+  Columns/rows are automatic (about 9×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
+- **Edit mode** (pencil, top right): add app / add widget; tap to select, drag to move,
+  drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
+  (red preview, the item jumps back).
+- **Settings** (gear, top right): dashboard grid size, show labels, drawer columns/rows,
+  hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
+
+## Design decisions (agreed 2026-12-14)
+
+| Topic | Decision |
+|---|---|
+| Language / UI | Java, AndroidX Views (AppCompat, ViewPager2, RecyclerView, Material 3) |
+| System bars | Kept; the background is drawn behind them, content goes inside the insets |
+| Edit UX | Drag to move, 4 edges + corners resize, × badge removes; overlap blocked |
+| Top icons | Overlay the grid (top right) |
+| Drawer grid | Auto from screen size, can be overridden |
+| Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
+| App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
+
+## Performance notes
+
+- Icons are rendered once to **HARDWARE bitmaps** (GPU upload at load time), and `AppIconView` draws
+  bitmap + text directly (no child views).
+- The background is the **window background** (one opaque layer); pages have no backgrounds (no overdraw).
+- The dashboard page is one long-lived view: widgets are not recreated while paging.
+- The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
+
+## Layout of the code
+
+```
+de.wischbgr.headstart
+├── HeadstartApp, Prefs, LauncherActivity
+├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
+├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
+│              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
+├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
+└── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
+```
+
+### Adding a built-in widget
+
+Implement `BuiltinWidget` (kind, label, default size in dp, `createView`) and add it to
+`BuiltinWidgets.ALL`. The `kind` string is saved in `dashboard.json`, so keep it stable.
