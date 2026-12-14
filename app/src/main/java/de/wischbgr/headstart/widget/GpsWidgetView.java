@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.GnssStatus;
 import android.location.Location;
@@ -27,6 +28,8 @@ public class GpsWidgetView extends WidgetCardView {
 
     private static final String TAG = "GpsWidget";
     private static final int REQ_LOCATION = 0x6750;
+    /** Tap opens the first installed: GPS Test (Chartcross), then the head unit's GPS app. */
+    private static final String[] OPEN_APPS = {"com.chartcross.gpstest", "android.car.app.gps"};
     private static final String[] DIRS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     private final LocationManager lm;
@@ -103,7 +106,17 @@ public class GpsWidgetView extends WidgetCardView {
             if (a != null) a.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOCATION);
             return;
         }
-        super.openApp();
+        Context c = getContext();
+        for (String pkg : OPEN_APPS) {
+            Intent launch = c.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (launch == null) continue;
+            try {
+                c.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "open " + pkg + " failed", e);
+            }
+        }
     }
 
     private Activity activity() {

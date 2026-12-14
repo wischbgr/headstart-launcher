@@ -65,8 +65,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     image provider). Controls go to the player by the `android.car.action.MEDIA_CMD` broadcast.
   - **Bluetooth music**: AVRCP title/artist, phone name; A2DP prev / play-pause / next.
   - **Bluetooth phone**: connected phone, call state.
-  - **GPS**: speed, satellites used/in view, heading, accuracy (Android location; tap asks for the permission
-    if it is missing).
+  - **GPS**: speed, satellites used/in view, heading, accuracy (Android location). Tap opens GPS Test
+    (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
   - **Audio** (super widget): the Radio, Music and Bluetooth music cards stacked; swipe up/down to switch
     (wraps around, dots on the right edge). It follows the audio source: when the source changes it moves to
     that card; a swipe shows another one until the source changes again. Its look applies to all three cards.
