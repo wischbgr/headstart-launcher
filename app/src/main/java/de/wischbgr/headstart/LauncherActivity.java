@@ -410,11 +410,11 @@ public class LauncherActivity extends AppCompatActivity
         int normal = on ? View.GONE : View.VISIBLE;
         int edit = on ? View.VISIBLE : View.GONE;
         btnEdit.setVisibility(normal);
-        btnSettings.setVisibility(normal);
         btnAddApp.setVisibility(edit);
         btnAddAction.setVisibility(edit);
         btnAddWidget.setVisibility(edit);
         btnItemOptions.setVisibility(edit);
+        btnSettings.setVisibility(edit);
         btnDone.setVisibility(edit);
         indicator.animate().alpha(on ? 0f : 1f).setDuration(150).start();
         updateEmptyHint();

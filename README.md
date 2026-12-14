@@ -25,7 +25,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   Each app is a rounded panel with the icon on the left and the name next to it (one line, shrinks 18→13 sp
   before cutting off). Panel style: dark / light translucent or tinted by the icon's colour (Settings).
   Columns/rows are automatic (4×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
-- **Edit mode** (pencil, top right): add app / add widget; tap to select, drag to move,
+- **Edit mode** (pencil, top right; the only button on the dashboard): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
   (red preview, the item jumps back).
   **Add app action** (⚡ in the edit toolbar): pick an app, then one of its actions. These are launcher
@@ -34,7 +34,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   icons are saved once to `files/actions/<id>.png`.
   The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
   label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
-- **Settings** (gear, top right): dashboard grid size, show labels, drawer columns/rows,
+- **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
   hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
 
 ## Design decisions (agreed 2026-12-14)
@@ -44,7 +44,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 | Language / UI | Java, AndroidX Views (AppCompat, ViewPager2, RecyclerView, Material 3) |
 | System bars | Kept; the background is drawn behind them, content goes inside the insets |
 | Edit UX | Drag to move, 4 edges + corners resize, × badge removes; overlap blocked |
-| Top icons | Overlay the grid (top right) |
+| Top icons | Overlay the grid (top right); only the pencil outside edit mode, settings is in the edit toolbar |
 | Drawer grid | Auto from screen size, can be overridden |
 | Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
 | App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
