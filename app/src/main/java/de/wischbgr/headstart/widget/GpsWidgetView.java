@@ -86,7 +86,7 @@ public class GpsWidgetView extends WidgetCardView {
     };
 
     public GpsWidgetView(Context context) {
-        super(context, R.drawable.ic_gps, 0xFF26A69A);
+        super(context, R.drawable.ic_satellite, 0xFF26A69A);
         lm = context.getSystemService(LocationManager.class);
         setCaption(context.getString(R.string.builtin_gps));
     }
