@@ -30,6 +30,7 @@ public class AppsPageView extends ViewGroup {
 
     public AppsPageView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        setDefaultFocusHighlightEnabled(false); // full-page container: no grey wash after key presses
     }
 
     public void bind(List<AppEntry> apps, boolean withFolder, int cols, int rows, IconBinder binder) {

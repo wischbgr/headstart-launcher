@@ -182,6 +182,9 @@ public class LauncherActivity extends AppCompatActivity
                 new int[]{pad, Math.round(DRAWER_PAD_TOP_DP * density), pad, Math.round(DRAWER_PAD_BOTTOM_DP * density)});
         pager.setAdapter(adapter);
         pager.setOffscreenPageLimit(1);
+        // ViewPager2's inner RecyclerView is focusable and fills the screen. After any key press (panel
+        // buttons, steering wheel) the system's default focus highlight would wash the whole screen grey.
+        pager.getChildAt(0).setDefaultFocusHighlightEnabled(false);
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {

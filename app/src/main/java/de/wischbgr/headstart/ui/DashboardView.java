@@ -115,6 +115,7 @@ public class DashboardView extends ViewGroup {
 
     public DashboardView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        setDefaultFocusHighlightEnabled(false); // full-screen container: no grey wash after key presses
         density = getResources().getDisplayMetrics().density;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         badgeRadius = 11 * density;

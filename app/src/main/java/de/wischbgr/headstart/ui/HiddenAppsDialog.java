@@ -56,6 +56,7 @@ public final class HiddenAppsDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         RecyclerView grid = new RecyclerView(context);
+        grid.setDefaultFocusHighlightEnabled(false);
         int pad = Math.round(10 * d);
         grid.setPadding(pad, 0, pad, pad);
         grid.setClipToPadding(false);
