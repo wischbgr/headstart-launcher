@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.plugin;
 
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -26,9 +26,6 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.wischbgr.headstart.HeadstartApp;
-import de.wischbgr.headstart.Prefs;
-
 /**
  * Base of the head unit widgets: a rounded panel in the drawer panel style with a header line
  * (icon + caption), a title, a subtitle, an optional progress bar, optional cover art and a row
@@ -36,9 +33,9 @@ import de.wischbgr.headstart.Prefs;
  * text, or to the right of it on wide, low widgets; lines that don't fit are dropped
  * (header, then subtitle, then progress). Tapping the panel outside the buttons opens the app.
  */
-public class CarCardView extends ViewGroup {
+public class WidgetCardView extends ViewGroup {
 
-    private static final String TAG = "CarCardView";
+    private static final String TAG = "WidgetCardView";
 
     protected final float density;
     private final int tint;
@@ -61,7 +58,7 @@ public class CarCardView extends ViewGroup {
     private ComponentName openTarget;
     private String openPackage;
 
-    public CarCardView(Context context, int iconRes, int tint) {
+    public WidgetCardView(Context context, int iconRes, int tint) {
         super(context);
         this.tint = tint;
         density = getResources().getDisplayMetrics().density;
@@ -222,21 +219,7 @@ public class CarCardView extends ViewGroup {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        panelPaint.setColor(panelColor(tint));
-    }
-
-    /** Same colours as the drawer panels (Settings → drawer style). */
-    static int panelColor(int tint) {
-        String style = HeadstartApp.get().prefs().getDrawerStyle();
-        if (Prefs.STYLE_LIGHT.equals(style)) return 0x1FFFFFFF;
-        if (Prefs.STYLE_TINTED.equals(style)) {
-            float[] hsv = new float[3];
-            Color.colorToHSV(tint, hsv);
-            hsv[1] = Math.min(hsv[1], 0.7f);
-            hsv[2] = 0.42f;
-            return Color.HSVToColor(0xD9, hsv);
-        }
-        return 0x59000000;
+        panelPaint.setColor(HostStyle.defaultPanelColor(tint));
     }
 
     @Override

@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.ziqi;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -20,10 +20,11 @@ import android.view.View;
 
 import org.json.JSONObject;
 
+import de.wischbgr.headstart.plugin.HostStyle;
+
 import java.util.Locale;
 
-import de.wischbgr.headstart.R;
-import de.wischbgr.headstart.car.CarKeys;
+import de.wischbgr.headstart.ziqi.R;
 
 /**
  * Tyre pressure and temperature of the four wheels, from the ZiQi TPMS broadcast (only sent
@@ -84,7 +85,7 @@ public class TpmsWidgetView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        panelPaint.setColor(CarCardView.panelColor(0xFF26C6DA));
+        panelPaint.setColor(HostStyle.defaultPanelColor(0xFF26C6DA));
         report = lastReport;
         IntentFilter f = new IntentFilter(CarKeys.ACTION_TPMS);
         if (Build.VERSION.SDK_INT >= 33) {

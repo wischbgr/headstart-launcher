@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.ziqi;
 
 import android.content.Context;
 import android.content.Intent;
@@ -12,9 +12,7 @@ import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import de.wischbgr.headstart.R;
-import de.wischbgr.headstart.car.CarKeys;
-import de.wischbgr.headstart.car.CarLink;
+import de.wischbgr.headstart.ziqi.R;
 
 /** Local music player (USB/SD): title, artist, cover, track, progress; prev / play-pause / next. */
 public class MusicWidgetView extends CarServiceCard {

@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.widget;
 
 import android.Manifest;
 import android.app.Activity;
@@ -17,12 +17,13 @@ import android.util.Log;
 import java.util.Locale;
 
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.plugin.WidgetCardView;
 
 /**
  * GPS: speed, satellites (used / in view), heading and accuracy, from Android's location
  * service. Needs the location permission: without it the card asks for it on tap.
  */
-public class GpsWidgetView extends CarCardView {
+public class GpsWidgetView extends WidgetCardView {
 
     private static final String TAG = "GpsWidget";
     private static final int REQ_LOCATION = 0x6750;
@@ -85,7 +86,7 @@ public class GpsWidgetView extends CarCardView {
     };
 
     public GpsWidgetView(Context context) {
-        super(context, R.drawable.ic_car_gps, 0xFF26A69A);
+        super(context, R.drawable.ic_gps, 0xFF26A69A);
         lm = context.getSystemService(LocationManager.class);
         setCaption(context.getString(R.string.builtin_gps));
     }

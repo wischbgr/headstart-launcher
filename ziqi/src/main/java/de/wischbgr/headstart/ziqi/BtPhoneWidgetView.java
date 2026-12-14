@@ -1,10 +1,8 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.ziqi;
 
 import android.content.Context;
 
-import de.wischbgr.headstart.R;
-import de.wischbgr.headstart.car.CarKeys;
-import de.wischbgr.headstart.car.CarLink;
+import de.wischbgr.headstart.ziqi.R;
 
 /** Bluetooth phone: connected device and call state. Tap opens the phone app. */
 public class BtPhoneWidgetView extends CarServiceCard {

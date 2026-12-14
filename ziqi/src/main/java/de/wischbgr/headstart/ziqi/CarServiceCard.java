@@ -1,13 +1,13 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.ziqi;
 
 import android.content.Context;
 import android.os.Bundle;
 
-import de.wischbgr.headstart.car.CarKeys;
-import de.wischbgr.headstart.car.CarLink;
+import de.wischbgr.headstart.plugin.WidgetCardView;
+
 
 /** A card fed by the car service: listens to its keys while it is attached to the window. */
-abstract class CarServiceCard extends CarCardView implements CarLink.Listener {
+abstract class CarServiceCard extends WidgetCardView implements CarLink.Listener {
 
     private final Object[] keys;
     protected int currentSource;

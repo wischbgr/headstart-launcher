@@ -1,11 +1,9 @@
-package de.wischbgr.headstart.widget.car;
+package de.wischbgr.headstart.ziqi;
 
 import android.content.Context;
 import android.widget.ImageButton;
 
-import de.wischbgr.headstart.R;
-import de.wischbgr.headstart.car.CarKeys;
-import de.wischbgr.headstart.car.CarLink;
+import de.wischbgr.headstart.ziqi.R;
 
 /** Bluetooth audio (A2DP/AVRCP): title, artist, phone; prev / play-pause / next. */
 public class BtMusicWidgetView extends CarServiceCard {

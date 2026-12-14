@@ -3,73 +3,77 @@ package de.wischbgr.headstart.widget;
 import android.content.Context;
 import android.view.View;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 import de.wischbgr.headstart.R;
-import de.wischbgr.headstart.car.CarLink;
-import de.wischbgr.headstart.widget.car.BtMusicWidgetView;
-import de.wischbgr.headstart.widget.car.BtPhoneWidgetView;
-import de.wischbgr.headstart.widget.car.GpsWidgetView;
-import de.wischbgr.headstart.widget.car.MusicWidgetView;
-import de.wischbgr.headstart.widget.car.RadioWidgetView;
-import de.wischbgr.headstart.widget.car.TpmsWidgetView;
 
-/** Registry of built-in widgets. */
+/** Registry of the widgets Headstart draws itself: built-in ones plus those of widget plugins. */
 public final class BuiltinWidgets {
 
-    public static final List<BuiltinWidget> ALL = Collections.unmodifiableList(Arrays.asList(
-            new BuiltinWidget() {
-                @Override
-                public String kind() {
-                    return "clock";
-                }
-
-                @Override
-                public int labelRes() {
-                    return R.string.builtin_clock;
-                }
-
-                @Override
-                public int defaultWidthDp() {
-                    return 300;
-                }
-
-                @Override
-                public int defaultHeightDp() {
-                    return 130;
-                }
-
-                @Override
-                public View createView(Context context) {
-                    return new ClockWidgetView(context);
-                }
-            },
-            // Head unit widgets (ZQ9109S firmware), replacing the stock launcher's cards.
-            new Simple("zq_radio", R.string.builtin_radio, 280, 150, true, RadioWidgetView::new),
-            new Simple("zq_music", R.string.builtin_music, 340, 150, true, MusicWidgetView::new),
-            new Simple("zq_bt_music", R.string.builtin_bt_music, 340, 150, true, BtMusicWidgetView::new),
-            new Simple("zq_bt_phone", R.string.builtin_bt_phone, 240, 90, true, BtPhoneWidgetView::new),
-            new Simple("zq_gps", R.string.builtin_gps, 240, 110, false, GpsWidgetView::new),
-            new Simple("zq_tpms", R.string.builtin_tpms, 260, 150, true, TpmsWidgetView::new)
+    private static final List<BuiltinWidget> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
+            new Simple("clock", R.string.builtin_clock, 300, 130, ClockWidgetView::new),
+            // "zq_" for history: it started out as one of the ZiQi cards.
+            new Simple("zq_gps", R.string.builtin_gps, 240, 110, GpsWidgetView::new)
     ));
 
-    /** A built-in widget described by its values; carService ones are offered only where it exists. */
+    /** Widgets of the installed plugins; null until loaded (main thread only). */
+    private static List<BuiltinWidget> plugins;
+    private static final Set<String> pluginPackages = new HashSet<>();
+
+    public static List<BuiltinWidget> all(Context context) {
+        List<BuiltinWidget> list = new ArrayList<>(BUILT_IN);
+        list.addAll(plugins(context));
+        return list;
+    }
+
+    public static BuiltinWidget find(Context context, String kind) {
+        for (BuiltinWidget w : BUILT_IN) if (w.kind().equals(kind)) return w;
+        for (BuiltinWidget w : plugins(context)) if (w.kind().equals(kind)) return w;
+        return null;
+    }
+
+    /** True for widgets that live in Headstart itself (not in a plugin). */
+    public static boolean isBuiltIn(String kind) {
+        for (BuiltinWidget w : BUILT_IN) if (w.kind().equals(kind)) return true;
+        return false;
+    }
+
+    /**
+     * A package was installed, updated or removed. Returns true if it is (or was) a widget
+     * plugin; the plugins are then loaded again on next use, and plugin views must be recreated.
+     */
+    public static boolean onPackageChanged(Context context, String pkg) {
+        boolean was = pluginPackages.contains(pkg);
+        if (!was && !WidgetPlugins.isPlugin(context, pkg)) return false;
+        plugins = null;
+        return true;
+    }
+
+    private static List<BuiltinWidget> plugins(Context context) {
+        if (plugins == null) {
+            pluginPackages.clear();
+            plugins = WidgetPlugins.load(context.getApplicationContext(), pluginPackages);
+        }
+        return plugins;
+    }
+
     private static final class Simple implements BuiltinWidget {
         private final String kind;
         private final int label;
         private final int w, h;
-        private final boolean needsCarService;
         private final Function<Context, View> factory;
 
-        Simple(String kind, int label, int w, int h, boolean needsCarService, Function<Context, View> factory) {
+        Simple(String kind, int label, int w, int h, Function<Context, View> factory) {
             this.kind = kind;
             this.label = label;
             this.w = w;
             this.h = h;
-            this.needsCarService = needsCarService;
             this.factory = factory;
         }
 
@@ -79,8 +83,8 @@ public final class BuiltinWidgets {
         }
 
         @Override
-        public int labelRes() {
-            return label;
+        public CharSequence label(Context context) {
+            return context.getString(label);
         }
 
         @Override
@@ -97,19 +101,8 @@ public final class BuiltinWidgets {
         public View createView(Context context) {
             return factory.apply(context);
         }
-
-        @Override
-        public boolean isAvailable(Context context) {
-            return !needsCarService || CarLink.get().isAvailable();
-        }
     }
 
     private BuiltinWidgets() {
-    }
-
-    public static BuiltinWidget find(String kind) {
-        if (kind == null) return null;
-        for (BuiltinWidget w : ALL) if (w.kind().equals(kind)) return w;
-        return null;
     }
 }

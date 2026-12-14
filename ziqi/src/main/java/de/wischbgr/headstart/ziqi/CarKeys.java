@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.car;
+package de.wischbgr.headstart.ziqi;
 
 /** Keys, requests and ids of the ZiQi car service (as used by the stock launcher). */
 public final class CarKeys {

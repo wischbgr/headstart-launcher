@@ -47,8 +47,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   `PinRequestActivity` receives the request in its own task (the system starts it with CLEAR_TASK) and forwards it.
   Debug builds have `.debug.PinTestActivity` (`am start -n de.wischbgr.headstart/.debug.PinTestActivity --es what
   shortcut|widget`).
-- **Head unit widgets** (built-in, replacing the stock ZQ launcher's cards; offered only where the ZiQi
-  carService exists, so not on the emulator except GPS). Each card is a rounded panel in the drawer panel style
+- **Head unit widgets**, replacing the stock ZQ launcher's cards. GPS is built in; the ZiQi cards (Radio, Music,
+  BT music, BT phone, Tyre pressure) come from the separate **ZiQi plugin APK** (`ziqi/`, see *Widget plugins*),
+  installed on demand and offered only where the ZiQi carService exists. Each card is a rounded panel in the drawer panel style
   and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
   Tapping the card outside the buttons opens the app.
@@ -81,6 +82,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 | Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
 | App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
 | Head unit widgets | Radio, Music, BT music, BT phone, GPS, TPMS; data from carService like the stock launcher; Headstart style |
+| ZiQi widgets | Separate plugin APK (code loaded into Headstart, same signing key); GPS stays built in |
 
 ## Performance notes
 
@@ -95,14 +97,17 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 ```
 de.wischbgr.headstart
 ├── HeadstartApp, Prefs, LauncherActivity
-├── car/       CarLink (raw-binder client of the ZiQi carService), CarKeys (keys, requests, ids)
 ├── actions/   ActionCatalog (discovery), ActionController (picker, launch, pins), ActionIcons
 ├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
 ├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
-│   └── car/   CarCardView (card layout), CarServiceCard, Radio/Music/BtMusic/BtPhone/Gps/TpmsWidgetView
+│              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs)
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
+
+plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle
+ziqi/        de.wischbgr.headstart.ziqi: ZiqiPlugin, CarLink, CarKeys, CarServiceCard,
+             Radio/Music/BtMusic/BtPhone/TpmsWidgetView (separate APK)
 ```
 
 ### Adding a built-in widget
@@ -111,7 +116,29 @@ Implement `BuiltinWidget` (kind, label, default size in dp, `createView`) and ad
 `BuiltinWidgets.ALL`. The `kind` string is saved in `dashboard.json`, so keep it stable.
 `isAvailable(Context)` hides a widget from the picker (e.g. without carService).
 
-### The ZiQi carService (`car/CarLink`)
+### Widget plugins
+
+Widgets can also come from separate APKs, loaded into Headstart's process (they look and behave
+like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.headstart.plugin`):
+
+- A plugin declares an activity with an intent filter for `de.wischbgr.headstart.action.WIDGET_PLUGIN` and a
+  meta-data `de.wischbgr.headstart.plugin.entry` naming its `WidgetPlugin` class, which lists `PluginWidget`s.
+- It depends on `plugin-api` with `compileOnly`: at runtime the API classes (and the card base view
+  `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
+- **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
+  `apiVersion()` must equal `PluginApi.VERSION`.
+- Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
+- Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
+  they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).
+
+Build and install the ZiQi plugin:
+
+```
+./gradlew :ziqi:assembleDebug
+adb install -r ziqi/build/outputs/apk/debug/ziqi-debug.apk
+```
+
+### The ZiQi carService (`ziqi/…/CarLink`)
 
 The stock apps talk to `ServiceManager.getService("car")` (`android.car.server.ICarService`) through a vendor
 library. `CarLink` speaks the same binder protocol directly (registerCallback = 1, requestSync = 5,

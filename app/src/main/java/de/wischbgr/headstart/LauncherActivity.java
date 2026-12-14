@@ -7,7 +7,10 @@ import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.res.ColorStateList;
@@ -276,6 +279,11 @@ public class LauncherActivity extends AppCompatActivity
         updateFpsOverlay();
         repo.addListener(appsListener);
         repo.addRemovalListener(removalListener);
+        IntentFilter pf = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pf.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        pf.addDataScheme("package");
+        registerReceiver(pluginReceiver, pf);
         prefs.sp().registerOnSharedPreferenceChangeListener(this);
         if (repo.isLoaded()) onAppsChanged();
     }
@@ -307,6 +315,7 @@ public class LauncherActivity extends AppCompatActivity
         super.onDestroy();
         repo.removeListener(appsListener);
         repo.removeRemovalListener(removalListener);
+        unregisterReceiver(pluginReceiver);
         prefs.sp().unregisterOnSharedPreferenceChangeListener(this);
         if (fpsMeter != null) fpsMeter.stop();
         if (hiddenDialog != null) hiddenDialog.dismiss();
@@ -364,6 +373,18 @@ public class LauncherActivity extends AppCompatActivity
 
     // ------------------------------------------------------------------ dashboard
 
+    /** Widget plugins installed, updated or removed: recreate the views of plugin widgets. */
+    private final BroadcastReceiver pluginReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String pkg = intent.getData() != null ? intent.getData().getSchemeSpecificPart() : null;
+            if (pkg == null || !BuiltinWidgets.onPackageChanged(LauncherActivity.this, pkg)) return;
+            dashboard.dropViews(item -> item.type == DashboardItem.TYPE_BUILTIN
+                    && !BuiltinWidgets.isBuiltIn(item.builtin));
+            syncDashboard();
+        }
+    };
+
     private void syncDashboard() {
         dashboard.setItems(store.getItems(), this::createItemView);
         updateEmptyHint();
@@ -394,8 +415,15 @@ public class LauncherActivity extends AppCompatActivity
                 return widgetHost.createView(widgetContext, item.widgetId, info);
             }
             case DashboardItem.TYPE_BUILTIN: {
-                BuiltinWidget bw = BuiltinWidgets.find(item.builtin);
-                return bw != null ? bw.createView(this) : placeholder(getString(R.string.widget_unavailable));
+                BuiltinWidget bw = BuiltinWidgets.find(this, item.builtin);
+                if (bw == null) return placeholder(getString(R.string.widget_unavailable));
+                try {
+                    return bw.createView(this);
+                } catch (RuntimeException | LinkageError e) {
+                    // A broken plugin must not take the launcher down.
+                    Log.w(TAG, "widget " + item.builtin + " failed", e);
+                    return placeholder(getString(R.string.widget_unavailable));
+                }
             }
             default:
                 return placeholder("?");

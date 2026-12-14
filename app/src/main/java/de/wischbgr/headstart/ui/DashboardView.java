@@ -210,6 +210,19 @@ public class DashboardView extends ViewGroup {
         invalidate();
     }
 
+    /** Removes the views of matching items; the next {@link #setItems} creates them again. */
+    public void dropViews(java.util.function.Predicate<DashboardItem> which) {
+        if (items == null) return;
+        for (DashboardItem it : items) {
+            if (!which.test(it)) continue;
+            View v = views.remove(it.id);
+            if (v == null) continue;
+            removeView(v);
+            itemOfView.remove(v);
+            laidOutSizes.remove(it.id);
+        }
+    }
+
     public View viewFor(long id) {
         return views.get(id);
     }

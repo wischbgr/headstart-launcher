@@ -36,6 +36,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":plugin-api"))
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.viewpager2)

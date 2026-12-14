@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No permissions and no launcher icon: Android then keeps it out of app drawers. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:icon="@drawable/ic_car_radio"
+        android:label="@string/plugin_name"
+        android:theme="@android:style/Theme.DeviceDefault.Dialog">
+
+        <activity
+            android:name=".InfoActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="de.wischbgr.headstart.action.WIDGET_PLUGIN" />
+            </intent-filter>
+            <meta-data
+                android:name="de.wischbgr.headstart.plugin.entry"
+                android:value="de.wischbgr.headstart.ziqi.ZiqiPlugin" />
+        </activity>
+    </application>
+</manifest>

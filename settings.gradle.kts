@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "HeadstartLauncher"
 include(":app")
+include(":plugin-api")
+include(":ziqi")
