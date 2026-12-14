@@ -29,7 +29,7 @@
     </plurals>
     <string name="action_failed">Could not start this action</string>
     <string name="done">Done</string>
-    <string name="item_options">Shortcut label options</string>
+    <string name="item_options">Label (apps) / look (widgets)</string>
     <string name="label_default">Default (%s)</string>
     <string name="label_default_shown">shown</string>
     <string name="label_default_hidden">hidden</string>
@@ -100,4 +100,18 @@
     <string name="car_gps_off">GPS is off</string>
     <string name="car_gps_no_fix">No fix</string>
     <string name="car_gps_sats">%1$d/%2$d satellites</string>
+    <string name="style_background">Background</string>
+    <string name="style_default">Default</string>
+    <string name="style_none">None</string>
+    <string name="style_colour">Colour</string>
+    <string name="style_transparency">Transparency</string>
+    <string name="style_corners">Corners</string>
+    <string name="style_text">Text</string>
+    <string name="style_white">White</string>
+    <string name="style_black">Black</string>
+    <string name="style_reset">Reset</string>
+    <string name="style_bg_colour_title">Widget background</string>
+    <string name="style_text_colour_title">Widget text</string>
+    <string name="style_percent">%1$d %%</string>
+    <string name="style_dp">%1$d dp</string>
 </resources>

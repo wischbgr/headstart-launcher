@@ -5,6 +5,8 @@ import android.content.ComponentName;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import de.wischbgr.headstart.plugin.WidgetStyle;
+
 /** One item placed on the dashboard grid, with its position and span in cells. */
 public final class DashboardItem {
 
@@ -52,6 +54,14 @@ public final class DashboardItem {
     public String customLabel;
     /** TYPE_ACTION: hide the small app icon (badge) on the action icon. */
     public boolean hideBadge;
+    /** Widgets only: background RGB, or null for the widget's default. */
+    public Integer bgColor;
+    /** Widgets only: background alpha 0..255, or -1 for the default. */
+    public int bgAlpha = -1;
+    /** Widgets only: corner radius in dp, or -1 for the default. */
+    public int cornerDp = -1;
+    /** Widgets only: text colour (ARGB), or null for the default. */
+    public Integer textColor;
 
     public DashboardItem(long id, int type, int x, int y, int w, int h,
                          String component, int widgetId, String builtin) {
@@ -69,6 +79,21 @@ public final class DashboardItem {
     /** Whether this app shortcut shows its label, given the global "show labels" setting. */
     public boolean showsLabel(boolean globalDefault) {
         return labelMode == LABEL_DEFAULT ? globalDefault : labelMode == LABEL_SHOW;
+    }
+
+    public boolean isWidget() {
+        return type == TYPE_WIDGET || type == TYPE_BUILTIN;
+    }
+
+    public WidgetStyle style() {
+        return new WidgetStyle(bgColor, bgAlpha, cornerDp, textColor);
+    }
+
+    public void resetStyle() {
+        bgColor = null;
+        bgAlpha = -1;
+        cornerDp = -1;
+        textColor = null;
     }
 
     public boolean overlaps(int ox, int oy, int ow, int oh) {
@@ -96,6 +121,10 @@ public final class DashboardItem {
         if (labelMode != LABEL_DEFAULT) o.put("labelMode", labelMode);
         if (customLabel != null) o.put("customLabel", customLabel);
         if (hideBadge) o.put("hideBadge", true);
+        if (bgColor != null) o.put("bgColor", (long) (bgColor & 0xFFFFFF));
+        if (bgAlpha >= 0) o.put("bgAlpha", bgAlpha);
+        if (cornerDp >= 0) o.put("cornerDp", cornerDp);
+        if (textColor != null) o.put("textColor", textColor & 0xFFFFFFFFL);
         if (actionKind != null) o.put("actionKind", actionKind);
         if (actionPackage != null) o.put("actionPackage", actionPackage);
         if (shortcutId != null) o.put("shortcutId", shortcutId);
@@ -116,6 +145,10 @@ public final class DashboardItem {
         item.labelMode = o.optInt("labelMode", LABEL_DEFAULT);
         item.customLabel = o.has("customLabel") ? o.optString("customLabel") : null;
         item.hideBadge = o.optBoolean("hideBadge", false);
+        item.bgColor = o.has("bgColor") ? (int) o.optLong("bgColor") : null;
+        item.bgAlpha = o.optInt("bgAlpha", -1);
+        item.cornerDp = o.optInt("cornerDp", -1);
+        item.textColor = o.has("textColor") ? (int) o.optLong("textColor") : null;
         item.actionKind = o.has("actionKind") ? o.optString("actionKind") : null;
         item.actionPackage = o.has("actionPackage") ? o.optString("actionPackage") : null;
         item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;

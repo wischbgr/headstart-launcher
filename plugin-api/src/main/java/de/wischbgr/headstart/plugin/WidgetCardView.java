@@ -33,7 +33,7 @@ import java.util.List;
  * text, or to the right of it on wide, low widgets; lines that don't fit are dropped
  * (header, then subtitle, then progress). Tapping the panel outside the buttons opens the app.
  */
-public class WidgetCardView extends ViewGroup {
+public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     private static final String TAG = "WidgetCardView";
 
@@ -53,6 +53,10 @@ public class WidgetCardView extends ViewGroup {
     private final List<ImageButton> buttons = new ArrayList<>();
     private ImageButton primaryButton;
 
+    private final GradientDrawable panelMask = new GradientDrawable();
+    private final List<GradientDrawable> buttonCircles = new ArrayList<>();
+    private WidgetStyle style = WidgetStyle.DEFAULT;
+
     private float progress = -1f;
     private boolean showProgress;
     private ComponentName openTarget;
@@ -67,12 +71,11 @@ public class WidgetCardView extends ViewGroup {
 
         headerIcon = new ImageView(context);
         headerIcon.setImageResource(iconRes);
-        headerIcon.setImageTintList(ColorStateList.valueOf(0xB3FFFFFF));
         addView(headerIcon);
 
-        caption = line(context, 0xB3FFFFFF, false);
-        title = line(context, 0xFFFFFFFF, true);
-        subtitle = line(context, 0xB3FFFFFF, false);
+        caption = line(context, false);
+        title = line(context, true);
+        subtitle = line(context, false);
 
         art = new ImageView(context);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -86,20 +89,15 @@ public class WidgetCardView extends ViewGroup {
         art.setClipToOutline(true);
         addView(art);
 
-        progressBg.setColor(0x33FFFFFF);
-        progressFg.setColor(0xE6FFFFFF);
-
         // Ripple over the whole panel; the panel itself is drawn in onDraw.
-        GradientDrawable mask = new GradientDrawable();
-        mask.setColor(Color.WHITE);
-        mask.setCornerRadius(12 * density);
-        setForeground(new RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, mask));
+        panelMask.setColor(Color.WHITE);
+        setForeground(new RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, panelMask));
         setOnClickListener(v -> openApp());
+        applyStyle();
     }
 
-    private TextView line(Context context, int color, boolean bold) {
+    private TextView line(Context context, boolean bold) {
         TextView t = new TextView(context);
-        t.setTextColor(color);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setIncludeFontPadding(false);
@@ -156,12 +154,12 @@ public class WidgetCardView extends ViewGroup {
     protected ImageButton addButton(int iconRes, int descRes, boolean primary, Runnable action) {
         ImageButton b = new ImageButton(getContext());
         b.setImageResource(iconRes);
-        b.setImageTintList(ColorStateList.valueOf(Color.WHITE));
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
         b.setContentDescription(getContext().getString(descRes));
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(primary ? 0x33FFFFFF : Color.TRANSPARENT);
+        if (primary) buttonCircles.add(circle);
+        else circle.setColor(Color.TRANSPARENT);
         GradientDrawable mask = new GradientDrawable();
         mask.setShape(GradientDrawable.OVAL);
         mask.setColor(Color.WHITE);
@@ -176,6 +174,7 @@ public class WidgetCardView extends ViewGroup {
         addView(b);
         buttons.add(b);
         if (primary) primaryButton = b;
+        applyStyle();
         return b;
     }
 
@@ -219,14 +218,45 @@ public class WidgetCardView extends ViewGroup {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        panelPaint.setColor(HostStyle.defaultPanelColor(tint));
+        applyStyle(); // the drawer style may have changed
+    }
+
+    @Override
+    public void setWidgetStyle(WidgetStyle style) {
+        this.style = style != null ? style : WidgetStyle.DEFAULT;
+        applyStyle();
+    }
+
+    @Override
+    public int defaultBackgroundColor() {
+        return HostStyle.defaultPanelColor(tint);
+    }
+
+    private float cornerPx() {
+        return style.cornerPx(defaultCornerDp(), density);
+    }
+
+    private void applyStyle() {
+        panelPaint.setColor(style.backgroundColor(defaultBackgroundColor()));
+        panelMask.setCornerRadius(cornerPx());
+        int fg = style.textColor(0xFF);
+        int fg2 = style.textColor(0xB3);
+        headerIcon.setImageTintList(ColorStateList.valueOf(fg2));
+        caption.setTextColor(fg2);
+        title.setTextColor(fg);
+        subtitle.setTextColor(fg2);
+        progressBg.setColor(style.textColor(0x33));
+        progressFg.setColor(style.textColor(0xE6));
+        for (ImageButton b : buttons) b.setImageTintList(ColorStateList.valueOf(fg));
+        for (GradientDrawable c : buttonCircles) c.setColor(style.textColor(0x33));
+        invalidate();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         rect.set(0, 0, getWidth(), getHeight());
-        float r = 12 * density;
-        canvas.drawRoundRect(rect, r, r, panelPaint);
+        float r = cornerPx();
+        if (panelPaint.getAlpha() > 0) canvas.drawRoundRect(rect, r, r, panelPaint);
         if (showProgress && progress >= 0 && progressRect.width() > 0) {
             float pr = progressRect.height() / 2f;
             canvas.drawRoundRect(progressRect, pr, pr, progressBg);

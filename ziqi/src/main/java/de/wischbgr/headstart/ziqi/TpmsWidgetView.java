@@ -21,6 +21,8 @@ import android.view.View;
 import org.json.JSONObject;
 
 import de.wischbgr.headstart.plugin.HostStyle;
+import de.wischbgr.headstart.plugin.StyleableWidget;
+import de.wischbgr.headstart.plugin.WidgetStyle;
 
 import java.util.Locale;
 
@@ -30,7 +32,7 @@ import de.wischbgr.headstart.ziqi.R;
  * Tyre pressure and temperature of the four wheels, from the ZiQi TPMS broadcast (only sent
  * while a TPMS receiver is fitted and its app runs). Warnings are shown in red over the wheels.
  */
-public class TpmsWidgetView extends View {
+public class TpmsWidgetView extends View implements StyleableWidget {
 
     private static final String TAG = "TpmsWidget";
     /** Last report, so a newly added widget shows data right away. */
@@ -42,6 +44,8 @@ public class TpmsWidgetView extends View {
     private final RectF rect = new RectF();
     private final Drawable icon;
     private JSONObject report;
+    private WidgetStyle style = WidgetStyle.DEFAULT;
+    private final GradientDrawable mask = new GradientDrawable();
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -62,9 +66,6 @@ public class TpmsWidgetView extends View {
         super(context);
         density = getResources().getDisplayMetrics().density;
         icon = context.getDrawable(R.drawable.ic_car_tpms).mutate();
-        icon.setTint(0xB3FFFFFF);
-        text.setColor(Color.WHITE);
-        GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(12 * density);
         setForeground(new RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, mask));
@@ -85,7 +86,7 @@ public class TpmsWidgetView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        panelPaint.setColor(HostStyle.defaultPanelColor(0xFF26C6DA));
+        applyStyle();
         report = lastReport;
         IntentFilter f = new IntentFilter(CarKeys.ACTION_TPMS);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -93,6 +94,29 @@ public class TpmsWidgetView extends View {
         } else {
             getContext().registerReceiver(receiver, f);
         }
+    }
+
+    @Override
+    public void setWidgetStyle(WidgetStyle style) {
+        this.style = style != null ? style : WidgetStyle.DEFAULT;
+        applyStyle();
+    }
+
+    @Override
+    public int defaultBackgroundColor() {
+        return HostStyle.defaultPanelColor(0xFF26C6DA);
+    }
+
+    private void applyStyle() {
+        panelPaint.setColor(style.backgroundColor(defaultBackgroundColor()));
+        mask.setCornerRadius(style.cornerPx(defaultCornerDp(), density));
+        icon.setTint(style.textColor(0xB3));
+        invalidate();
+    }
+
+    /** Vendor colours are kept unless they are just plain white. */
+    private int vendorColor(int c, int alpha) {
+        return c == 0 || (c | 0xFF000000) == Color.WHITE ? style.textColor(alpha) : c | 0xFF000000;
     }
 
     @Override
@@ -109,7 +133,8 @@ public class TpmsWidgetView extends View {
         int w = getWidth();
         int h = getHeight();
         rect.set(0, 0, w, h);
-        canvas.drawRoundRect(rect, 12 * density, 12 * density, panelPaint);
+        float radius = style.cornerPx(defaultCornerDp(), density);
+        if (panelPaint.getAlpha() > 0) canvas.drawRoundRect(rect, radius, radius, panelPaint);
         float pad = Math.max(6 * density, Math.min(h * 0.08f, 14 * density));
 
         // Header: icon + "Tyre pressure" (or the warning).
@@ -122,7 +147,7 @@ public class TpmsWidgetView extends View {
         icon.draw(canvas);
         text.setTextSize(headerPx);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setColor(warning ? 0xFFFF5252 : 0xB3FFFFFF);
+        text.setColor(warning ? 0xFFFF5252 : style.textColor(0xB3));
         text.setFakeBoldText(false);
         float capX = pad + is + 5 * density;
         canvas.drawText(TextUtils.ellipsize(caption, text, w - capX - pad, TextUtils.TruncateAt.END).toString(),
@@ -132,7 +157,7 @@ public class TpmsWidgetView extends View {
         float areaH = h - top - pad;
         float areaW = w - 2 * pad;
         if (report == null) {
-            text.setColor(Color.WHITE);
+            text.setColor(style.textColor(0xFF));
             text.setTextAlign(Paint.Align.CENTER);
             text.setTextSize(Math.max(11 * density, Math.min(areaH * 0.22f, 22 * density)));
             canvas.drawText(getContext().getString(R.string.car_tpms_no_data), w / 2f,
@@ -155,8 +180,6 @@ public class TpmsWidgetView extends View {
         int pColor = report.optInt(wheel + "TpmsColor", 0);
         int tColor = report.optInt(wheel + "TempColor", 0);
         String status = report.optString(wheel + "TpmsStatus", "");
-        if (pColor == 0) pColor = Color.WHITE;
-        if (tColor == 0) tColor = 0xB3FFFFFF;
 
         float big = Math.max(11 * density, Math.min(ch * 0.42f, cw / 5f));
         float small = Math.max(9 * density, big * 0.5f);
@@ -166,12 +189,12 @@ public class TpmsWidgetView extends View {
         float base = y + (ch - block) / 2f + big * 0.85f;
         text.setTextSize(big);
         text.setFakeBoldText(true);
-        text.setColor(pColor | 0xFF000000);
+        text.setColor(vendorColor(pColor, 0xFF));
         canvas.drawText(String.format(Locale.getDefault(), "%.1f%s", pressure, pUnit.isEmpty() ? "" : " " + pUnit),
                 cx, base, text);
         text.setFakeBoldText(false);
         text.setTextSize(small);
-        text.setColor(tColor | 0xFF000000);
+        text.setColor(vendorColor(tColor, 0xB3));
         String sub = String.format(Locale.getDefault(), "%.0f%s", temp, tUnit.isEmpty() ? "°C" : tUnit);
         if (!status.isEmpty()) sub += " · " + status;
         canvas.drawText(TextUtils.ellipsize(sub, text, cw - 4 * density, TextUtils.TruncateAt.END).toString(),

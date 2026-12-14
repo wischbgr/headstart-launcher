@@ -37,6 +37,7 @@ public final class ColorPickerDialog {
 
     private final Context context;
     private final IntConsumer onPicked;
+    private final int titleRes;
     private final float[] hsv = new float[3];
     private final float density;
     private View preview;
@@ -45,6 +46,11 @@ public final class ColorPickerDialog {
     private boolean updating;
 
     public ColorPickerDialog(Context context, int initial, IntConsumer onPicked) {
+        this(context, R.string.bg_color, initial, onPicked);
+    }
+
+    public ColorPickerDialog(Context context, int titleRes, int initial, IntConsumer onPicked) {
+        this.titleRes = titleRes;
         this.context = context;
         this.onPicked = onPicked;
         this.density = context.getResources().getDisplayMetrics().density;
@@ -146,7 +152,7 @@ public final class ColorPickerDialog {
         ScrollView scroll = new ScrollView(context);
         scroll.addView(root);
         new MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.bg_color)
+                .setTitle(titleRes)
                 .setView(scroll)
                 .setPositiveButton(android.R.string.ok, (d, w) -> onPicked.accept(currentColor()))
                 .setNegativeButton(android.R.string.cancel, null)

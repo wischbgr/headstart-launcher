@@ -41,6 +41,12 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
   label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
   For actions it also has "Show small app icon" (the app badge on the action icon).
+  With a **widget** selected, the same button opens its **look** (like Device Info's widget settings):
+  background Default/None or a colour, transparency, corner radius and (Headstart's own widgets) text colour
+  White / Black / a colour, plus Reset. Changes show on the dashboard right away (the dialog sits beside the
+  widget, no dimming) and are saved per item (`bgColor`, `bgAlpha`, `cornerDp`, `textColor`). Headstart's
+  widgets draw it themselves (`StyleableWidget`); other apps' widgets get a panel behind them and are clipped
+  to its corners once a corner radius is set.
 - **Add to home screen from apps** (Android 8+, only while Headstart is the default home app): apps that pin a
   shortcut (e.g. Chrome "Add to Home screen", Maps routes) or a widget (`requestPinAppWidget`) get it placed at the
   first free spot; the launcher switches to edit mode with the new tile selected so it can be moved right away.
@@ -83,6 +89,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 | App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
 | Head unit widgets | Radio, Music, BT music, BT phone, GPS, TPMS; data from carService like the stock launcher; Headstart style |
 | ZiQi widgets | Separate plugin APK (code loaded into Headstart, same signing key); GPS stays built in |
+| Widget look | All widgets: colour, transparency, corners, text colour (own widgets); via the label button, live preview |
 
 ## Performance notes
 
@@ -105,7 +112,8 @@ de.wischbgr.headstart
 │              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs)
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
 
-plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle
+plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle,
+             WidgetStyle, StyleableWidget
 ziqi/        de.wischbgr.headstart.ziqi: ZiqiPlugin, CarLink, CarKeys, CarServiceCard,
              Radio/Music/BtMusic/BtPhone/TpmsWidgetView (separate APK)
 ```

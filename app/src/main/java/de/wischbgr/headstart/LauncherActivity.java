@@ -59,6 +59,8 @@ import de.wischbgr.headstart.model.AppRepository;
 import de.wischbgr.headstart.model.DashboardItem;
 import de.wischbgr.headstart.model.DashboardStore;
 import de.wischbgr.headstart.settings.SettingsActivity;
+import de.wischbgr.headstart.ui.WidgetStyleDialog;
+import de.wischbgr.headstart.ui.WidgetStyler;
 import de.wischbgr.headstart.ui.AppIconView;
 import de.wischbgr.headstart.ui.AppPanelView;
 import de.wischbgr.headstart.ui.AppsPageView;
@@ -243,6 +245,7 @@ public class LauncherActivity extends AppCompatActivity
         btnItemOptions.setOnClickListener(guarded(() -> {
             DashboardItem sel = dashboard.getSelectedItem();
             if (hasLabel(sel)) showLabelOptions(sel);
+            else if (sel != null && sel.isWidget()) showWidgetStyle(sel);
         }));
         actions = new ActionController(this, store, new ActionController.Host() {
             @Override
@@ -412,13 +415,17 @@ public class LauncherActivity extends AppCompatActivity
             case DashboardItem.TYPE_WIDGET: {
                 AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(item.widgetId);
                 if (info == null) return placeholder(getString(R.string.widget_unavailable));
-                return widgetHost.createView(widgetContext, item.widgetId, info);
+                View wv = widgetHost.createView(widgetContext, item.widgetId, info);
+                WidgetStyler.apply(wv, item);
+                return wv;
             }
             case DashboardItem.TYPE_BUILTIN: {
                 BuiltinWidget bw = BuiltinWidgets.find(this, item.builtin);
                 if (bw == null) return placeholder(getString(R.string.widget_unavailable));
                 try {
-                    return bw.createView(this);
+                    View bv = bw.createView(this);
+                    WidgetStyler.apply(bv, item);
+                    return bv;
                 } catch (RuntimeException | LinkageError e) {
                     // A broken plugin must not take the launcher down.
                     Log.w(TAG, "widget " + item.builtin + " failed", e);
@@ -487,7 +494,7 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     private void updateItemOptionsButton(DashboardItem selected) {
-        boolean enabled = hasLabel(selected);
+        boolean enabled = hasLabel(selected) || (selected != null && selected.isWidget());
         btnItemOptions.setEnabled(enabled);
         btnItemOptions.setAlpha(enabled ? 1f : 0.35f);
         for (ImageButton b : new ImageButton[]{btnToFront, btnToBack}) {
@@ -571,6 +578,13 @@ public class LauncherActivity extends AppCompatActivity
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /** Background, transparency, corners and text colour of one widget (live preview). */
+    private void showWidgetStyle(DashboardItem item) {
+        View v = dashboard.viewFor(item.id);
+        if (v == null) return;
+        openDialog = new WidgetStyleDialog(this, item, v, store::save).show();
     }
 
     private void setEditMode(boolean on) {
