@@ -37,6 +37,12 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   icons are saved once to `files/actions/<id>.png`.
   The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
   label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
+- **Add to home screen from apps** (Android 8+, only while Headstart is the default home app): apps that pin a
+  shortcut (e.g. Chrome "Add to Home screen", Maps routes) or a widget (`requestPinAppWidget`) get it placed at the
+  first free spot; the launcher switches to edit mode with the new tile selected so it can be moved right away.
+  `PinRequestActivity` receives the request in its own task (the system starts it with CLEAR_TASK) and forwards it.
+  Debug builds have `.debug.PinTestActivity` (`am start -n de.wischbgr.headstart/.debug.PinTestActivity --es what
+  shortcut|widget`).
 - **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
   hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
 

@@ -113,6 +113,8 @@ public class LauncherActivity extends AppCompatActivity
 
     private boolean editMode;
     private int pendingWidgetId = -1;
+    /** Widget pin request from an app ("add widget to home screen"), accepted once bound. */
+    private LauncherApps.PinItemRequest pendingWidgetPin;
     private AlertDialog openDialog;
     /** The "Hidden Apps" folder, while open. */
     private HiddenAppsDialog hiddenDialog;
@@ -227,6 +229,12 @@ public class LauncherActivity extends AppCompatActivity
             }
         });
         actions.onRestoreInstanceState(savedInstanceState);
+        if (savedInstanceState == null && launcherApps.getPinItemRequest(getIntent()) != null) {
+            // Started by a pin request: handle it once the dashboard has its size.
+            Intent pin = getIntent();
+            setIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+            dashboard.post(() -> handlePinRequest(pin));
+        }
         btnAddAction.setOnClickListener(v -> actions.showPicker());
         updateItemOptionsButton(null);
 
@@ -292,6 +300,34 @@ public class LauncherActivity extends AppCompatActivity
             if (hiddenDialog != null) hiddenDialog.dismiss();
             if (editMode) setEditMode(false);
             pager.setCurrentItem(0, alreadyInFront);
+        } else {
+            handlePinRequest(intent);
+        }
+    }
+
+    // ------------------------------------------------------------------ pin requests
+
+    /**
+     * Apps asking to add a shortcut or widget to the home screen (CONFIRM_PIN_SHORTCUT /
+     * CONFIRM_PIN_APPWIDGET, Android 8+; only sent to the default home app). The tile is placed
+     * at the first free spot and shown selected in edit mode, so it can be moved right away.
+     */
+    private void handlePinRequest(Intent intent) {
+        LauncherApps.PinItemRequest req = launcherApps.getPinItemRequest(intent);
+        if (req == null || !req.isValid()) return;
+        if (openDialog != null) openDialog.dismiss();
+        if (hiddenDialog != null) hiddenDialog.dismiss();
+        if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
+            boolean wasEdit = editMode;
+            // Edit mode first: switching it on clears the selection, placing selects the new tile.
+            setEditMode(true);
+            if (!actions.acceptPinnedShortcut(req)) setEditMode(wasEdit);
+        } else if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET) {
+            AppWidgetProviderInfo info = req.getAppWidgetProviderInfo(this);
+            if (info == null) return;
+            if (pendingWidgetId != -1) cancelPendingWidget(pendingWidgetId);
+            pendingWidgetPin = req;
+            bindWidget(info);
         }
     }
 
@@ -544,6 +580,17 @@ public class LauncherActivity extends AppCompatActivity
             cancelPendingWidget(id);
             return;
         }
+        if (pendingWidgetPin != null) {
+            // Bound: tell the requesting app which widget id it got.
+            Bundle extras = new Bundle();
+            extras.putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+            boolean accepted = pendingWidgetPin.isValid() && pendingWidgetPin.accept(extras);
+            if (!accepted) {
+                pendingWidgetPin = null;
+                cancelPendingWidget(id);
+                return;
+            }
+        }
         if (info.configure != null) {
             try {
                 widgetHost.startAppWidgetConfigureActivityForResult(this, id, 0, REQ_CONFIGURE_WIDGET, null);
@@ -557,6 +604,10 @@ public class LauncherActivity extends AppCompatActivity
 
     private void addWidgetItem(int id, AppWidgetProviderInfo info) {
         pendingWidgetId = -1;
+        if (pendingWidgetPin != null) {
+            pendingWidgetPin = null;
+            setEditMode(true); // before placing: placing selects the new tile
+        }
         boolean ok = placeItem(DashboardItem.TYPE_WIDGET, spanX(info.minWidth), spanY(info.minHeight),
                 info.provider.flattenToString(), id, null);
         if (!ok) widgetHost.deleteAppWidgetId(id);
@@ -565,6 +616,7 @@ public class LauncherActivity extends AppCompatActivity
     private void cancelPendingWidget(int id) {
         if (id != -1) widgetHost.deleteAppWidgetId(id);
         pendingWidgetId = -1;
+        pendingWidgetPin = null;
     }
 
     @Override

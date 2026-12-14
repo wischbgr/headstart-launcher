@@ -215,6 +215,19 @@ public final class ActionController {
         return item;
     }
 
+    /**
+     * An app asked to pin a shortcut on the home screen (e.g. Chrome "Add to Home screen").
+     * Accepts it and places the tile. Returns true if a tile was placed.
+     */
+    public boolean acceptPinnedShortcut(LauncherApps.PinItemRequest req) {
+        if (req.getRequestType() != LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT || !req.isValid()) return false;
+        ShortcutInfo si = req.getShortcutInfo();
+        if (si == null || !req.accept()) return false;
+        int before = store.getItems().size();
+        addShortcut(si);
+        return store.getItems().size() > before;
+    }
+
     private void placeOrDiscard(DashboardItem item) {
         if (!host.place(item)) ActionIcons.delete(activity, item.id);
     }

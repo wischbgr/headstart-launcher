@@ -39,6 +39,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Apps adding a shortcut or widget to the home screen (Android 8+, default home only).
+             A trampoline in its own task: the request comes with CLEAR_TASK. -->
+        <activity
+            android:name=".PinRequestActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".settings.SettingsActivity"
             android:exported="false"

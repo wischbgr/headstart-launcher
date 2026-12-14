@@ -23,5 +23,9 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/debug_broken_info" />
         </receiver>
+        <activity
+            android:name=".debug.PinTestActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>
