@@ -531,7 +531,6 @@ public class LauncherActivity extends AppCompatActivity
                     float tile = APP_TILE_DP * density;
                     placeItem(DashboardItem.TYPE_APP, spanX(tile), spanY(tile), e.key, -1, null);
                 })
-                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
@@ -550,7 +549,6 @@ public class LauncherActivity extends AppCompatActivity
                         bindWidget(e.provider);
                     }
                 })
-                .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 

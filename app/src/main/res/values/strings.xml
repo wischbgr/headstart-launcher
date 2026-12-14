@@ -87,4 +87,5 @@
     <string name="apply">Apply</string>
     <string name="image_load_failed">Could not load the image</string>
     <string name="image_save_failed">Could not save the background</string>
+    <string name="back">Back</string>
 </resources>

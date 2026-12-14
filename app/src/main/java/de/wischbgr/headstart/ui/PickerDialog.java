@@ -13,6 +13,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -101,10 +102,28 @@ public final class PickerDialog {
         filter.setSingleLine(true);
         filter.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE);
         filterLayout.addView(filter);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+
+        // Back arrow left of the filter: same as the Back key (up one level, or close).
+        LinearLayout top = new LinearLayout(context);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageButton back = new ImageButton(context);
+        back.setImageResource(R.drawable.ic_back);
+        back.setContentDescription(context.getString(R.string.back));
+        android.util.TypedValue tv = new android.util.TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+        back.setBackgroundResource(tv.resourceId);
+        int bp = Math.round(12 * d);
+        back.setPadding(bp, bp, bp, bp);
+        back.setOnClickListener(v -> goBack());
+        top.addView(back, new LinearLayout.LayoutParams(Math.round(48 * d), Math.round(48 * d)));
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        flp.setMarginStart(Math.round(4 * d));
+        top.addView(filterLayout, flp);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.setMargins(Math.round(24 * d), 0, Math.round(24 * d), Math.round(4 * d));
-        root.addView(filterLayout, flp);
+        tlp.setMargins(Math.round(12 * d), 0, Math.round(24 * d), Math.round(4 * d));
+        root.addView(top, tlp);
         filter.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -142,9 +161,15 @@ public final class PickerDialog {
                 .create();
         dialog.setOnKeyListener((di, keyCode, event) -> {
             if (keyCode != KeyEvent.KEYCODE_BACK || onBack == null) return false;
-            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) onBack.run();
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) goBack();
             return true;
         });
+    }
+
+    /** Back key and back arrow: up one level, or close on the top level. */
+    private void goBack() {
+        if (onBack != null) onBack.run();
+        else dialog.cancel();
     }
 
     public void show() {
