@@ -86,6 +86,14 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   Android's wallpaper chooser (incl. the live wallpaper picker). Page swipes set the wallpaper offsets (parallax),
   taps on empty dashboard space are sent to the wallpaper (`COMMAND_TAP`). Switching into or out of this mode
   recreates the activity: the window surface is only see-through if it is created that way.
+  **Head unit** (only shown if `persist.vendor.heavy.loading.support` can be read, i.e. on the ZQ9109's
+  MediaTek firmware): a switch for MediaTek's background-app blocker. With it on (firmware default) the
+  firmware force-stops a non-system app whose process ended in the background and won't start its services
+  until one of its activities is opened, which keeps sideloaded live wallpapers from starting. Headstart
+  changes the property as root through Termux's `RUN_COMMAND` service (`settings/TermuxRoot.java`, permission
+  `com.termux.permission.RUN_COMMAND`; Termux needs `allow-external-apps = true` and root in APatch), checks
+  that it really changed, and offers to reboot, since the firmware only reads it at boot. Failures show Termux's
+  error and the setup steps.
 
 ## Design decisions (agreed 2026-12-14)
 
