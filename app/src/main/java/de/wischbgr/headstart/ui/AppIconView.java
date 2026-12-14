@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.text.Layout;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
@@ -36,8 +38,12 @@ public class AppIconView extends View {
     private boolean showLabel = true;
     /** 0 = icon fills the available space. */
     private int fixedIconSize = 0;
-    private CharSequence labelText = "";
-    private float labelBaseline;
+    /** Fitted label (wrapped and/or shrunk); null = no label. Built on bind/resize only. */
+    private StaticLayout labelLayout;
+    private float labelTop;
+    private final float labelSizeMax;
+    private final float labelSizeOneLineMin;
+    private final float labelSizeMin;
 
     public AppIconView(Context context) {
         this(context, null);
@@ -48,8 +54,10 @@ public class AppIconView extends View {
         density = getResources().getDisplayMetrics().density;
         textPaint.setColor(0xFFFFFFFF);
         textPaint.setTextAlign(Paint.Align.CENTER);
-        textPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13,
-                getResources().getDisplayMetrics()));
+        labelSizeMax = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13, getResources().getDisplayMetrics());
+        labelSizeOneLineMin = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11, getResources().getDisplayMetrics());
+        labelSizeMin = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9, getResources().getDisplayMetrics());
+        textPaint.setTextSize(labelSizeMax);
         textPaint.setShadowLayer(3 * density, 0, density, 0xB0000000);
         placeholderPaint.setColor(0x40FFFFFF);
         setClickable(true);
@@ -117,9 +125,22 @@ public class AppIconView extends View {
         int h = getHeight();
         if (w == 0 || h == 0) return;
         float pad = 3 * density;
-        float textH = textPaint.getFontSpacing();
-        boolean label = showLabel && (h - 2 * pad - textH) >= 20 * density;
-        float labelSpace = label ? textH + 2 * density : 0;
+        float gap = 2 * density;
+        int textW = Math.max(1, Math.round(w - 2 * pad));
+        float minIcon = 20 * density;
+
+        // Room for the label: the icon must keep at least 60 % of the size it has with one
+        // full-size line, and at least 20 dp. No label at all if even one line doesn't fit.
+        labelLayout = null;
+        String text = getLabel();
+        float oneLine = lineHeight(labelSizeMax);
+        if (showLabel && !text.isEmpty() && h - 2 * pad - oneLine - gap >= minIcon) {
+            float iconOneLine = Math.min(w - 2 * pad, h - 2 * pad - oneLine - gap);
+            float maxLabelH = h - 2 * pad - gap - Math.max(minIcon, iconOneLine * 0.6f);
+            labelLayout = fitLabel(text, textW, maxLabelH);
+        }
+
+        float labelSpace = labelLayout != null ? labelLayout.getHeight() + gap : 0;
         float avail = Math.min(w - 2 * pad, h - 2 * pad - labelSpace);
         float size = fixedIconSize > 0 ? Math.min(fixedIconSize, avail) : avail;
         size = Math.max(size, 0);
@@ -128,10 +149,61 @@ public class AppIconView extends View {
         float b = size * 0.42f;
         // Inside the icon bounds, so it is never clipped by the view edge.
         badgeRect.set(iconRect.right - b, iconRect.bottom - b, iconRect.right, iconRect.bottom);
-        labelBaseline = top + size + 2 * density - textPaint.ascent();
-        labelText = label
-                ? TextUtils.ellipsize(getLabel(), textPaint, w - 2 * pad, TextUtils.TruncateAt.END)
-                : "";
+        labelTop = top + size + gap;
+    }
+
+    /**
+     * Fits the label into textW × maxH, in this order: one line, shrinking 13 → 11 sp; then two
+     * (and three, if the height allows) lines, shrinking 13 → 9 sp. Words are never split. Only if
+     * nothing fits: the smallest size, as many lines as fit, ellipsized.
+     */
+    private StaticLayout fitLabel(String text, int textW, float maxH) {
+        float step = 0.5f * getResources().getDisplayMetrics().scaledDensity;
+        for (float sz = labelSizeMax; sz >= labelSizeOneLineMin - 0.01f; sz -= step) {
+            TextPaint p = paintFor(sz);
+            if (p.measureText(text) <= textW && lineHeight(sz) <= maxH) return build(text, p, textW, 1, false);
+        }
+        for (int lines = 2; lines <= 3; lines++) {
+            for (float sz = labelSizeMax; sz >= labelSizeMin - 0.01f; sz -= step) {
+                if (lineHeight(sz) * lines > maxH) continue;
+                TextPaint p = paintFor(sz);
+                if (longestWord(text, p) > textW) continue;
+                StaticLayout l = build(text, p, textW, Integer.MAX_VALUE, false);
+                if (l.getLineCount() <= lines) return l;
+            }
+        }
+        TextPaint p = paintFor(labelSizeMin);
+        int lines = Math.max(1, Math.min(3, (int) (maxH / lineHeight(labelSizeMin))));
+        return build(text, p, textW, lines, true);
+    }
+
+    private TextPaint paintFor(float size) {
+        TextPaint p = new TextPaint(textPaint);
+        p.setTextAlign(Paint.Align.LEFT); // StaticLayout centres the lines itself
+        p.setTextSize(size);
+        return p;
+    }
+
+    private float lineHeight(float size) {
+        TextPaint p = paintFor(size);
+        return p.getFontMetrics(null);
+    }
+
+    private static float longestWord(String text, TextPaint p) {
+        float max = 0;
+        for (String word : text.split("\\s+")) max = Math.max(max, p.measureText(word));
+        return max;
+    }
+
+    private static StaticLayout build(String text, TextPaint p, int width, int maxLines, boolean ellipsize) {
+        StaticLayout.Builder b = StaticLayout.Builder.obtain(text, 0, text.length(), p, width)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setIncludePad(false)
+                .setLineSpacing(0, 1f)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+                .setMaxLines(maxLines);
+        if (ellipsize) b.setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(width);
+        return b.build();
     }
 
     @Override
@@ -143,8 +215,11 @@ public class AppIconView extends View {
             float r = iconRect.width() * 0.2f;
             canvas.drawRoundRect(iconRect, r, r, placeholderPaint);
         }
-        if (labelText.length() > 0) {
-            canvas.drawText(labelText, 0, labelText.length(), getWidth() / 2f, labelBaseline, textPaint);
+        if (labelLayout != null) {
+            canvas.save();
+            canvas.translate((getWidth() - labelLayout.getWidth()) / 2f, labelTop);
+            labelLayout.draw(canvas);
+            canvas.restore();
         }
     }
 
