@@ -59,6 +59,7 @@
     <string name="drawer_rows">Rows</string>
     <string name="auto">Auto</string>
     <string name="hidden_apps">Hidden apps</string>
+    <string name="hidden_apps_folder">Hidden Apps</string>
     <string name="drawer_style">Panel style</string>
     <string name="style_dark">Dark translucent</string>
     <string name="style_light">Light translucent</string>

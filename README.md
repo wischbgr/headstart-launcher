@@ -25,6 +25,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   Each app is a rounded panel with the icon on the left and the name next to it (one line, shrinks 18→13 sp
   before cutting off). Panel style: dark / light translucent or tinted by the icon's colour (Settings).
   Columns/rows are automatic (4×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
+  If apps are hidden, a **Hidden Apps** folder (folder symbol, badge with the count) follows the last app. It opens a
+  nearly full screen dialog with a scrolling grid of the hidden apps in the same panels; tap launches,
+  long-press → *App info* / *Uninstall*, Back or a tap outside closes it.
 - **Edit mode** (pencil, top right; the only button on the dashboard): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
   (red preview, the item jumps back).

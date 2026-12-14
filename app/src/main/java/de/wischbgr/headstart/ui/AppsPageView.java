@@ -9,11 +9,16 @@ import java.util.List;
 
 import de.wischbgr.headstart.model.AppEntry;
 
-/** One page of the app drawer: a fixed cols×rows grid of {@link AppPanelView}s. */
+/**
+ * One page of the app drawer: a fixed cols×rows grid of {@link AppPanelView}s, optionally ending
+ * with the "Hidden Apps" folder (last page only).
+ */
 public class AppsPageView extends ViewGroup {
 
     public interface IconBinder {
         void bind(AppPanelView view, AppEntry entry);
+
+        void bindFolder(AppPanelView view);
     }
 
     private int cols = 1;
@@ -27,13 +32,15 @@ public class AppsPageView extends ViewGroup {
         super(context, attrs);
     }
 
-    public void bind(List<AppEntry> apps, int cols, int rows, IconBinder binder) {
+    public void bind(List<AppEntry> apps, boolean withFolder, int cols, int rows, IconBinder binder) {
         boolean gridChanged = this.cols != cols || this.rows != rows;
         this.cols = cols;
         this.rows = rows;
-        while (getChildCount() < apps.size()) addView(new AppPanelView(getContext()));
-        while (getChildCount() > apps.size()) removeViewAt(getChildCount() - 1);
+        int n = apps.size() + (withFolder ? 1 : 0);
+        while (getChildCount() < n) addView(new AppPanelView(getContext()));
+        while (getChildCount() > n) removeViewAt(getChildCount() - 1);
         for (int i = 0; i < apps.size(); i++) binder.bind((AppPanelView) getChildAt(i), apps.get(i));
+        if (withFolder) binder.bindFolder((AppPanelView) getChildAt(apps.size()));
         if (gridChanged) requestLayout();
     }
 

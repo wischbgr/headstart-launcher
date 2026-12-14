@@ -55,6 +55,8 @@ import de.wischbgr.headstart.model.DashboardStore;
 import de.wischbgr.headstart.settings.SettingsActivity;
 import de.wischbgr.headstart.ui.AppIconView;
 import de.wischbgr.headstart.ui.AppPanelView;
+import de.wischbgr.headstart.ui.AppsPageView;
+import de.wischbgr.headstart.ui.HiddenAppsDialog;
 import de.wischbgr.headstart.ui.AppPickerAdapter;
 import de.wischbgr.headstart.ui.CenterCropDrawable;
 import de.wischbgr.headstart.ui.DashboardView;
@@ -85,6 +87,10 @@ public class LauncherActivity extends AppCompatActivity
     /** Target panel size used to derive the automatic drawer grid (4 × 3 on the head unit). */
     private static final int DRAWER_CELL_W_DP = 250;
     private static final int DRAWER_CELL_H_DP = 105;
+    /** Drawer page padding (dp); panels keep their own gap inside the cells. */
+    private static final int DRAWER_PAD_SIDE_DP = 10;
+    private static final int DRAWER_PAD_TOP_DP = 4;
+    private static final int DRAWER_PAD_BOTTOM_DP = 20;
 
     private Prefs prefs;
     private DashboardStore store;
@@ -108,7 +114,11 @@ public class LauncherActivity extends AppCompatActivity
     private boolean editMode;
     private int pendingWidgetId = -1;
     private AlertDialog openDialog;
+    /** The "Hidden Apps" folder, while open. */
+    private HiddenAppsDialog hiddenDialog;
     private int pagerW, pagerH;
+    /** Current drawer grid, also used by the Hidden Apps dialog. */
+    private int drawerCols = 1, drawerCellH;
     private float density;
 
     private final AppRepository.Listener appsListener = apps -> onAppsChanged();
@@ -155,9 +165,19 @@ public class LauncherActivity extends AppCompatActivity
         fpsView = findViewById(R.id.fps);
 
         // Panels keep a 6 dp gap inside their cells, so the page padding can be small.
-        int pad = Math.round(10 * density);
-        adapter = new PagesAdapter(dashboardPage, this::bindDrawerPanel,
-                new int[]{pad, Math.round(4 * density), pad, Math.round(20 * density)});
+        int pad = Math.round(DRAWER_PAD_SIDE_DP * density);
+        adapter = new PagesAdapter(dashboardPage, new AppsPageView.IconBinder() {
+            @Override
+            public void bind(AppPanelView view, AppEntry entry) {
+                bindDrawerPanel(view, entry);
+            }
+
+            @Override
+            public void bindFolder(AppPanelView view) {
+                bindHiddenFolder(view);
+            }
+        },
+                new int[]{pad, Math.round(DRAWER_PAD_TOP_DP * density), pad, Math.round(DRAWER_PAD_BOTTOM_DP * density)});
         pager.setAdapter(adapter);
         pager.setOffscreenPageLimit(1);
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
@@ -250,6 +270,7 @@ public class LauncherActivity extends AppCompatActivity
         repo.removeRemovalListener(removalListener);
         prefs.sp().unregisterOnSharedPreferenceChangeListener(this);
         if (fpsMeter != null) fpsMeter.stop();
+        if (hiddenDialog != null) hiddenDialog.dismiss();
         actions.shutdown();
     }
 
@@ -268,6 +289,7 @@ public class LauncherActivity extends AppCompatActivity
             boolean alreadyInFront = hasWindowFocus()
                     && (intent.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0;
             if (openDialog != null) openDialog.dismiss();
+            if (hiddenDialog != null) hiddenDialog.dismiss();
             if (editMode) setEditMode(false);
             pager.setCurrentItem(0, alreadyInFront);
         }
@@ -582,13 +604,67 @@ public class LauncherActivity extends AppCompatActivity
         if (pagerW == 0 || pagerH == 0) return;
         int cols = prefs.getDrawerCols();
         int rows = prefs.getDrawerRows();
-        if (cols <= 0) cols = Math.max(1, (int) ((pagerW / density - 20) / DRAWER_CELL_W_DP));
-        if (rows <= 0) rows = Math.max(1, (int) ((pagerH / density - 24) / DRAWER_CELL_H_DP));
-        Set<String> hidden = prefs.getHiddenApps();
+        if (cols <= 0) cols = Math.max(1, (int) ((pagerW / density - 2 * DRAWER_PAD_SIDE_DP) / DRAWER_CELL_W_DP));
+        if (rows <= 0) rows = Math.max(1, (int) ((pagerH / density - DRAWER_PAD_TOP_DP - DRAWER_PAD_BOTTOM_DP) / DRAWER_CELL_H_DP));
+        drawerCols = cols;
+        drawerCellH = Math.round((pagerH - DRAWER_PAD_TOP_DP * density - DRAWER_PAD_BOTTOM_DP * density) / rows);
         List<AppEntry> visible = new ArrayList<>();
-        for (AppEntry e : repo.getApps()) if (!hidden.contains(e.key)) visible.add(e);
-        adapter.setData(visible, cols, rows);
+        List<AppEntry> hiddenApps = hiddenApps(visible);
+        adapter.setData(visible, !hiddenApps.isEmpty(), cols, rows);
         indicator.setPageCount(adapter.getItemCount());
+        if (hiddenDialog != null) {
+            if (hiddenApps.isEmpty()) {
+                hiddenDialog.dismiss();
+            } else {
+                hiddenDialog.setPanelStyle(prefs.getDrawerStyle());
+                hiddenDialog.setApps(hiddenApps);
+            }
+        }
+    }
+
+    /** Splits the installed apps into hidden (returned) and visible ({@code visibleOut}), both sorted. */
+    private List<AppEntry> hiddenApps(List<AppEntry> visibleOut) {
+        Set<String> hidden = prefs.getHiddenApps();
+        List<AppEntry> hiddenApps = new ArrayList<>();
+        for (AppEntry e : repo.getApps()) {
+            if (hidden.contains(e.key)) hiddenApps.add(e);
+            else if (visibleOut != null) visibleOut.add(e);
+        }
+        return hiddenApps;
+    }
+
+    /** The "Hidden Apps" folder after the last app in the drawer. */
+    private void bindHiddenFolder(AppPanelView v) {
+        v.bindFolder(getString(R.string.hidden_apps_folder), getDrawable(R.drawable.ic_folder_hidden),
+                hiddenApps(null).size(), prefs.getDrawerStyle());
+        v.setOnClickListener(x -> showHiddenApps());
+        v.setOnLongClickListener(null);
+        v.setLongClickable(false);
+    }
+
+    private void showHiddenApps() {
+        List<AppEntry> apps = hiddenApps(null);
+        if (apps.isEmpty()) return;
+        if (hiddenDialog != null) hiddenDialog.dismiss();
+        HiddenAppsDialog dlg = new HiddenAppsDialog(this, getString(R.string.hidden_apps_folder), drawerCols,
+                drawerCellH, prefs.getDrawerStyle(), new HiddenAppsDialog.Callbacks() {
+            @Override
+            public void onLaunch(AppEntry entry, View source) {
+                launch(entry, source);
+                if (hiddenDialog != null) hiddenDialog.dismiss();
+            }
+
+            @Override
+            public void onLongPress(AppEntry entry, View source) {
+                showAppActions(entry, source);
+            }
+        });
+        dlg.setApps(apps);
+        dlg.setOnDismissListener(() -> {
+            if (hiddenDialog == dlg) hiddenDialog = null;
+        });
+        hiddenDialog = dlg;
+        dlg.show();
     }
 
     private void bindDrawerPanel(AppPanelView v, AppEntry e) {
