@@ -6,6 +6,7 @@
     <string name="builtin_music">Music</string>
     <string name="builtin_bt_music">Bluetooth music</string>
     <string name="builtin_bt_phone">Bluetooth phone</string>
+    <string name="builtin_audio">Audio (Radio · Music · BT)</string>
     <string name="builtin_tpms">Tyre pressure</string>
     <string name="car_prev">Previous</string>
     <string name="car_next">Next</string>

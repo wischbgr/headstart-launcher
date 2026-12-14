@@ -67,6 +67,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - **Bluetooth phone**: connected phone, call state.
   - **GPS**: speed, satellites used/in view, heading, accuracy (Android location; tap asks for the permission
     if it is missing).
+  - **Audio** (super widget): the Radio, Music and Bluetooth music cards stacked; swipe up/down to switch
+    (wraps around, dots on the right edge). It follows the audio source: when the source changes it moves to
+    that card; a swipe shows another one until the source changes again. Its look applies to all three cards.
   - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
     `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
 
@@ -115,7 +118,7 @@ de.wischbgr.headstart
 plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle,
              WidgetStyle, StyleableWidget
 ziqi/        de.wischbgr.headstart.ziqi: ZiqiPlugin, CarLink, CarKeys, CarServiceCard,
-             Radio/Music/BtMusic/BtPhone/TpmsWidgetView (separate APK)
+             Radio/Music/BtMusic/BtPhone/TpmsWidgetView, AudioStackView (separate APK)
 ```
 
 ### Adding a built-in widget

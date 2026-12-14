@@ -27,6 +27,7 @@ public class ZiqiPlugin implements WidgetPlugin {
                 new Card("zq_music", c.getString(R.string.builtin_music), 340, 150, MusicWidgetView::new),
                 new Card("zq_bt_music", c.getString(R.string.builtin_bt_music), 340, 150, BtMusicWidgetView::new),
                 new Card("zq_bt_phone", c.getString(R.string.builtin_bt_phone), 240, 90, BtPhoneWidgetView::new),
+                new Card("zq_audio", c.getString(R.string.builtin_audio), 340, 150, AudioStackView::new),
                 new Card("zq_tpms", c.getString(R.string.builtin_tpms), 260, 150, TpmsWidgetView::new));
     }
 
