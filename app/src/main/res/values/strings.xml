@@ -36,6 +36,10 @@
     <string name="drawer_rows">Rows</string>
     <string name="auto">Auto</string>
     <string name="hidden_apps">Hidden apps</string>
+    <string name="drawer_style">Panel style</string>
+    <string name="style_dark">Dark translucent</string>
+    <string name="style_light">Light translucent</string>
+    <string name="style_tinted">Tinted by app icon</string>
     <plurals name="hidden_count">
         <item quantity="one">%d app hidden</item>
         <item quantity="other">%d apps hidden</item>

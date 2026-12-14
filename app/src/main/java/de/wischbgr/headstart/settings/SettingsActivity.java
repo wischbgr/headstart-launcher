@@ -62,6 +62,7 @@ public class SettingsActivity extends AppCompatActivity {
                 v -> numberDialog(R.string.drawer_columns, 2, 16, prefs.getDrawerCols(), true, prefs::setDrawerCols));
         row(R.string.drawer_rows, () -> autoText(prefs.getDrawerRows()),
                 v -> numberDialog(R.string.drawer_rows, 1, 8, prefs.getDrawerRows(), true, prefs::setDrawerRows));
+        row(R.string.drawer_style, () -> getString(styleLabel(prefs.getDrawerStyle())), v -> styleDialog());
         row(R.string.hidden_apps, () -> getResources().getQuantityString(R.plurals.hidden_count,
                         prefs.getHiddenApps().size(), prefs.getHiddenApps().size()),
                 v -> startActivity(new Intent(this, HiddenAppsActivity.class)));
@@ -91,6 +92,37 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void refreshAll() {
         for (Runnable r : refreshers) r.run();
+    }
+
+    private static final String[] STYLES = {Prefs.STYLE_DARK, Prefs.STYLE_LIGHT, Prefs.STYLE_TINTED};
+
+    private static int styleLabel(String style) {
+        switch (style) {
+            case Prefs.STYLE_LIGHT:
+                return R.string.style_light;
+            case Prefs.STYLE_TINTED:
+                return R.string.style_tinted;
+            default:
+                return R.string.style_dark;
+        }
+    }
+
+    private void styleDialog() {
+        String[] labels = new String[STYLES.length];
+        int checked = 0;
+        for (int i = 0; i < STYLES.length; i++) {
+            labels[i] = getString(styleLabel(STYLES[i]));
+            if (STYLES[i].equals(prefs.getDrawerStyle())) checked = i;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.drawer_style)
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    prefs.setDrawerStyle(STYLES[which]);
+                    refreshAll();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private String autoText(int v) {

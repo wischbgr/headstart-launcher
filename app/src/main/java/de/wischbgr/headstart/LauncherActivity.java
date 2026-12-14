@@ -52,6 +52,7 @@ import de.wischbgr.headstart.model.DashboardItem;
 import de.wischbgr.headstart.model.DashboardStore;
 import de.wischbgr.headstart.settings.SettingsActivity;
 import de.wischbgr.headstart.ui.AppIconView;
+import de.wischbgr.headstart.ui.AppPanelView;
 import de.wischbgr.headstart.ui.AppPickerAdapter;
 import de.wischbgr.headstart.ui.CenterCropDrawable;
 import de.wischbgr.headstart.ui.DashboardView;
@@ -76,9 +77,9 @@ public class LauncherActivity extends AppCompatActivity
     private static final String STATE_PENDING_WIDGET = "pending_widget";
     /** Default size of an app shortcut on the dashboard. */
     private static final int APP_TILE_DP = 96;
-    /** Target cell size used to derive the automatic drawer grid. */
-    private static final int DRAWER_CELL_W_DP = 112;
-    private static final int DRAWER_CELL_H_DP = 104;
+    /** Target panel size used to derive the automatic drawer grid (4 × 3 on the head unit). */
+    private static final int DRAWER_CELL_W_DP = 250;
+    private static final int DRAWER_CELL_H_DP = 105;
 
     private Prefs prefs;
     private DashboardStore store;
@@ -143,9 +144,10 @@ public class LauncherActivity extends AppCompatActivity
         indicator = findViewById(R.id.indicator);
         fpsView = findViewById(R.id.fps);
 
-        int pad = Math.round(16 * density);
-        adapter = new PagesAdapter(dashboardPage, this::bindDrawerIcon,
-                new int[]{pad, Math.round(8 * density), pad, Math.round(24 * density)});
+        // Panels keep a 6 dp gap inside their cells, so the page padding can be small.
+        int pad = Math.round(10 * density);
+        adapter = new PagesAdapter(dashboardPage, this::bindDrawerPanel,
+                new int[]{pad, Math.round(4 * density), pad, Math.round(20 * density)});
         pager.setAdapter(adapter);
         pager.setOffscreenPageLimit(1);
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
@@ -517,8 +519,8 @@ public class LauncherActivity extends AppCompatActivity
         if (pagerW == 0 || pagerH == 0) return;
         int cols = prefs.getDrawerCols();
         int rows = prefs.getDrawerRows();
-        if (cols <= 0) cols = Math.max(2, (int) ((pagerW / density - 32) / DRAWER_CELL_W_DP));
-        if (rows <= 0) rows = Math.max(1, (int) ((pagerH / density - 32) / DRAWER_CELL_H_DP));
+        if (cols <= 0) cols = Math.max(1, (int) ((pagerW / density - 20) / DRAWER_CELL_W_DP));
+        if (rows <= 0) rows = Math.max(1, (int) ((pagerH / density - 24) / DRAWER_CELL_H_DP));
         Set<String> hidden = prefs.getHiddenApps();
         List<AppEntry> visible = new ArrayList<>();
         for (AppEntry e : repo.getApps()) if (!hidden.contains(e.key)) visible.add(e);
@@ -526,10 +528,8 @@ public class LauncherActivity extends AppCompatActivity
         indicator.setPageCount(adapter.getItemCount());
     }
 
-    private void bindDrawerIcon(AppIconView v, AppEntry e) {
-        v.bind(e, e.label);
-        v.setShowLabel(true);
-        v.setFixedIconSize(Math.round(60 * density));
+    private void bindDrawerPanel(AppPanelView v, AppEntry e) {
+        v.bind(e, prefs.getDrawerStyle());
         v.setOnClickListener(x -> launch(e, v));
         v.setOnLongClickListener(x -> {
             showAppActions(e, v);
@@ -622,6 +622,7 @@ public class LauncherActivity extends AppCompatActivity
             case Prefs.K_DRAWER_COLS:
             case Prefs.K_DRAWER_ROWS:
             case Prefs.K_HIDDEN:
+            case Prefs.K_DRAWER_STYLE:
                 updateDrawer();
                 break;
             case Prefs.K_BG_MODE:

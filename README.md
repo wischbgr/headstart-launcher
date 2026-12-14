@@ -22,7 +22,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - **Dashboard** (page 0): a free grid, 48×18 cells by default (changeable in settings). It holds app shortcuts,
   Android AppWidgets and built-in widgets.
 - **App drawer**: swipe left. Apps are sorted alphabetically, as many grid pages as needed.
-  Columns/rows are automatic (about 9×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
+  Each app is a rounded panel with the icon on the left and the name next to it (one line, shrinks 18→13 sp
+  before cutting off). Panel style: dark / light translucent or tinted by the icon's colour (Settings).
+  Columns/rows are automatic (4×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
 - **Edit mode** (pencil, top right): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
   (red preview, the item jumps back).

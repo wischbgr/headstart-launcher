@@ -6,6 +6,7 @@ import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -46,7 +47,7 @@ public final class AppRepository {
     private final List<Listener> listeners = new ArrayList<>();
     private final List<RemovalListener> removalListeners = new ArrayList<>();
     /** Only touched on the executor thread. */
-    private final Map<String, Bitmap> iconCache = new HashMap<>();
+    private final Map<String, IconData> iconCache = new HashMap<>();
     private final int iconSizePx;
     private final Runnable reloadTask = this::reloadNow;
 
@@ -131,14 +132,15 @@ public final class AppRepository {
             ComponentName cn = info.getComponentName();
             if (cn.getPackageName().equals(ownPackage)) continue;
             String key = cn.flattenToString();
-            Bitmap icon = iconCache.get(key);
+            IconData icon = iconCache.get(key);
             if (icon == null) {
                 icon = rasterize(info.getIcon(DisplayMetrics.DENSITY_XXHIGH));
                 iconCache.put(key, icon);
             }
             CharSequence label = info.getLabel();
             String text = label == null ? cn.getPackageName() : label.toString().trim();
-            out.add(new AppEntry(cn, info.getUser(), text, icon, info.getApplicationInfo().flags));
+            out.add(new AppEntry(cn, info.getUser(), text, icon.bitmap, icon.color,
+                    info.getApplicationInfo().flags));
         }
         Collator collator = Collator.getInstance();
         collator.setStrength(Collator.SECONDARY);
@@ -151,20 +153,68 @@ public final class AppRepository {
      * to the GPU right away. Scrolling to a page for the first time then doesn't stall on
      * texture uploads.
      */
-    private Bitmap rasterize(Drawable d) {
+    private IconData rasterize(Drawable d) {
         Bitmap sw = Bitmap.createBitmap(iconSizePx, iconSizePx, Bitmap.Config.ARGB_8888);
         if (d != null) {
             Canvas c = new Canvas(sw);
             d.setBounds(0, 0, iconSizePx, iconSizePx);
             d.draw(c);
         }
+        // Pixels can't be read from a HARDWARE bitmap, so get the colour first.
+        int color = dominantColor(sw);
         Bitmap hw = sw.copy(Bitmap.Config.HARDWARE, false);
         if (hw != null) {
             sw.recycle();
-            return hw;
+            return new IconData(hw, color);
         }
         sw.prepareToDraw();
-        return sw;
+        return new IconData(sw, color);
+    }
+
+    /**
+     * Most prominent hue of the icon: pixels are grouped into 36 hue buckets weighted by
+     * saturation × brightness (greys, near-black and near-white count little). The result
+     * is the average colour of the heaviest bucket; for greyscale icons the plain average.
+     */
+    static int dominantColor(Bitmap b) {
+        final int bins = 36;
+        float[] weight = new float[bins];
+        float[] sumR = new float[bins], sumG = new float[bins], sumB = new float[bins];
+        long ar = 0, ag = 0, ab = 0, n = 0;
+        float[] hsv = new float[3];
+        int step = Math.max(1, b.getWidth() / 48);
+        for (int y = 0; y < b.getHeight(); y += step) {
+            for (int x = 0; x < b.getWidth(); x += step) {
+                int c = b.getPixel(x, y);
+                if (Color.alpha(c) < 128) continue;
+                int r = Color.red(c), g = Color.green(c), bl = Color.blue(c);
+                ar += r; ag += g; ab += bl; n++;
+                Color.RGBToHSV(r, g, bl, hsv);
+                if (hsv[1] < 0.2f || hsv[2] < 0.15f) continue;
+                int bin = Math.min(bins - 1, (int) (hsv[0] / 360f * bins));
+                float w = hsv[1] * hsv[2];
+                weight[bin] += w;
+                sumR[bin] += r * w; sumG[bin] += g * w; sumB[bin] += bl * w;
+            }
+        }
+        int best = -1;
+        for (int i = 0; i < bins; i++) if (weight[i] > 0 && (best < 0 || weight[i] > weight[best])) best = i;
+        if (best >= 0) {
+            float w = weight[best];
+            return Color.rgb(Math.round(sumR[best] / w), Math.round(sumG[best] / w), Math.round(sumB[best] / w));
+        }
+        if (n == 0) return Color.GRAY;
+        return Color.rgb((int) (ar / n), (int) (ag / n), (int) (ab / n));
+    }
+
+    private static final class IconData {
+        final Bitmap bitmap;
+        final int color;
+
+        IconData(Bitmap bitmap, int color) {
+            this.bitmap = bitmap;
+            this.color = color;
+        }
     }
 
     private final LauncherApps.Callback callback = new LauncherApps.Callback() {

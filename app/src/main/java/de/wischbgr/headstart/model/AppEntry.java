@@ -14,15 +14,18 @@ public final class AppEntry {
     /** Pre-rasterized icon (a HARDWARE bitmap when possible), so drawing it costs almost nothing. */
     public final Bitmap icon;
     public final int appFlags;
+    /** Dominant colour of the icon (opaque), used for tinted drawer panels. */
+    public final int color;
     /** Stable key: the flattened component name. */
     public final String key;
 
-    public AppEntry(ComponentName component, UserHandle user, String label, Bitmap icon, int appFlags) {
+    public AppEntry(ComponentName component, UserHandle user, String label, Bitmap icon, int color, int appFlags) {
         this.component = component;
         this.user = user;
         this.label = label;
         this.icon = icon;
         this.appFlags = appFlags;
+        this.color = color;
         this.key = component.flattenToString();
     }
 

@@ -9,11 +9,11 @@ import java.util.List;
 
 import de.wischbgr.headstart.model.AppEntry;
 
-/** One page of the app drawer: a fixed cols×rows grid of {@link AppIconView}s. */
+/** One page of the app drawer: a fixed cols×rows grid of {@link AppPanelView}s. */
 public class AppsPageView extends ViewGroup {
 
     public interface IconBinder {
-        void bind(AppIconView view, AppEntry entry);
+        void bind(AppPanelView view, AppEntry entry);
     }
 
     private int cols = 1;
@@ -31,9 +31,9 @@ public class AppsPageView extends ViewGroup {
         boolean gridChanged = this.cols != cols || this.rows != rows;
         this.cols = cols;
         this.rows = rows;
-        while (getChildCount() < apps.size()) addView(new AppIconView(getContext()));
+        while (getChildCount() < apps.size()) addView(new AppPanelView(getContext()));
         while (getChildCount() > apps.size()) removeViewAt(getChildCount() - 1);
-        for (int i = 0; i < apps.size(); i++) binder.bind((AppIconView) getChildAt(i), apps.get(i));
+        for (int i = 0; i < apps.size(); i++) binder.bind((AppPanelView) getChildAt(i), apps.get(i));
         if (gridChanged) requestLayout();
     }
 

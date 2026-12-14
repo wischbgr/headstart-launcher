@@ -21,6 +21,12 @@ public final class Prefs {
     public static final String K_BG_STAMP = "bg_stamp";
     public static final String K_HIDDEN = "hidden_apps";
     public static final String K_SHOW_FPS = "show_fps";
+    public static final String K_DRAWER_STYLE = "drawer_style";
+
+    /** App drawer panel styles. */
+    public static final String STYLE_DARK = "dark";
+    public static final String STYLE_LIGHT = "light";
+    public static final String STYLE_TINTED = "tinted";
 
     public static final String BG_COLOR = "color";
     public static final String BG_IMAGE = "image";
@@ -79,6 +85,14 @@ public final class Prefs {
 
     public void setDrawerRows(int v) {
         sp.edit().putInt(K_DRAWER_ROWS, v).apply();
+    }
+
+    public String getDrawerStyle() {
+        return sp.getString(K_DRAWER_STYLE, STYLE_DARK);
+    }
+
+    public void setDrawerStyle(String style) {
+        sp.edit().putString(K_DRAWER_STYLE, style).apply();
     }
 
     public String getBgMode() {
