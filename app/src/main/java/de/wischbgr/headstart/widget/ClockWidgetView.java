@@ -45,11 +45,18 @@ public class ClockWidgetView extends LinearLayout {
     }
 
     @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        // Height-driven sizing, limited by width so "HH:mm" (~2.6 em wide) always fits.
-        float timePx = Math.min(h * 0.55f, w / 2.8f);
-        time.setTextSize(TypedValue.COMPLEX_UNIT_PX, timePx);
-        date.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(timePx * 0.22f, 10f));
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // Text size has to be set before the children are measured (not in onSizeChanged,
+        // which runs during layout, after measuring). The dashboard always measures EXACTLY.
+        int w = MeasureSpec.getSize(widthMeasureSpec);
+        int h = MeasureSpec.getSize(heightMeasureSpec);
+        if (w > 0 && h > 0) {
+            // Height-driven sizing, limited by width so "HH:mm" (~2.6 em wide) always fits.
+            float timePx = Math.min(h * 0.55f, w / 2.8f);
+            float datePx = Math.max(timePx * 0.22f, 10f);
+            if (time.getTextSize() != timePx) time.setTextSize(TypedValue.COMPLEX_UNIT_PX, timePx);
+            if (date.getTextSize() != datePx) date.setTextSize(TypedValue.COMPLEX_UNIT_PX, datePx);
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 }
