@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: test widgets to check the launcher stays smooth with slow / broken widgets.
+     They run in their own process, so their work doesn't load the launcher's main thread. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".debug.StressWidget"
+            android:exported="false"
+            android:label="@string/debug_widget_stress"
+            android:process=":stress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/debug_stress_info" />
+        </receiver>
+        <receiver
+            android:name=".debug.BrokenWidget"
+            android:exported="false"
+            android:label="@string/debug_widget_broken"
+            android:process=":stress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/debug_broken_info" />
+        </receiver>
+    </application>
+</manifest>

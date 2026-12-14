@@ -61,6 +61,8 @@ import de.wischbgr.headstart.ui.DashboardView;
 import de.wischbgr.headstart.ui.FpsMeter;
 import de.wischbgr.headstart.ui.PageIndicator;
 import de.wischbgr.headstart.ui.PagesAdapter;
+import de.wischbgr.headstart.widget.SafeWidgetHost;
+import de.wischbgr.headstart.widget.SafeWidgetView;
 import de.wischbgr.headstart.widget.WidgetContext;
 import de.wischbgr.headstart.widget.BuiltinWidget;
 import de.wischbgr.headstart.widget.BuiltinWidgets;
@@ -122,7 +124,7 @@ public class LauncherActivity extends AppCompatActivity
         density = getResources().getDisplayMetrics().density;
         launcherApps = getSystemService(LauncherApps.class);
         widgetManager = AppWidgetManager.getInstance(this);
-        widgetHost = new AppWidgetHost(getApplicationContext(), WIDGET_HOST_ID);
+        widgetHost = new SafeWidgetHost(getApplicationContext(), WIDGET_HOST_ID);
         widgetContext = new WidgetContext(this);
         if (savedInstanceState != null) pendingWidgetId = savedInstanceState.getInt(STATE_PENDING_WIDGET, -1);
 
@@ -162,6 +164,12 @@ public class LauncherActivity extends AppCompatActivity
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 indicator.setPosition(position + positionOffset);
+            }
+
+            @Override
+            public void onPageScrollStateChanged(int state) {
+                // Widget updates wait while pages move or the drawer covers the dashboard.
+                SafeWidgetView.setUpdatesHeld(state != ViewPager2.SCROLL_STATE_IDLE || pager.getCurrentItem() != 0);
             }
         });
         pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {

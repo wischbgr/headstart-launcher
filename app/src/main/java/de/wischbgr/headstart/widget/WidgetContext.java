@@ -23,13 +23,16 @@ public final class WidgetContext extends ContextWrapper {
 
     @Override
     public Object getSystemService(String name) {
+        // Also called from the background widget inflater threads.
         if (LAYOUT_INFLATER_SERVICE.equals(name)) {
-            if (inflater == null) {
-                // The application context's inflater has no factory; clone it for this context.
-                Context app = getApplicationContext();
-                inflater = LayoutInflater.from(app).cloneInContext(this);
+            synchronized (this) {
+                if (inflater == null) {
+                    // The application context's inflater has no factory; clone it for this context.
+                    Context app = getApplicationContext();
+                    inflater = LayoutInflater.from(app).cloneInContext(this);
+                }
+                return inflater;
             }
-            return inflater;
         }
         return super.getSystemService(name);
     }
