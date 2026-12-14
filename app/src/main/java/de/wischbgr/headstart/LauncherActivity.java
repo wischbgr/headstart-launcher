@@ -22,7 +22,10 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -36,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -88,7 +92,7 @@ public class LauncherActivity extends AppCompatActivity
     private DashboardView dashboard;
     private PageIndicator indicator;
     private TextView emptyHint;
-    private ImageButton btnEdit, btnSettings, btnAddApp, btnAddWidget, btnDone;
+    private ImageButton btnEdit, btnSettings, btnAddApp, btnAddWidget, btnItemOptions, btnDone;
     private TextView fpsView;
     private FpsMeter fpsMeter;
 
@@ -132,6 +136,7 @@ public class LauncherActivity extends AppCompatActivity
         btnSettings = dashboardPage.findViewById(R.id.btn_settings);
         btnAddApp = dashboardPage.findViewById(R.id.btn_add_app);
         btnAddWidget = dashboardPage.findViewById(R.id.btn_add_widget);
+        btnItemOptions = dashboardPage.findViewById(R.id.btn_item_options);
         btnDone = dashboardPage.findViewById(R.id.btn_done);
 
         pager = findViewById(R.id.pager);
@@ -167,6 +172,11 @@ public class LauncherActivity extends AppCompatActivity
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
         btnAddApp.setOnClickListener(v -> showAppPicker());
         btnAddWidget.setOnClickListener(v -> showWidgetPicker());
+        btnItemOptions.setOnClickListener(v -> {
+            DashboardItem sel = dashboard.getSelectedItem();
+            if (sel != null && sel.type == DashboardItem.TYPE_APP) showLabelOptions(sel);
+        });
+        updateItemOptionsButton(null);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -244,7 +254,6 @@ public class LauncherActivity extends AppCompatActivity
         switch (item.type) {
             case DashboardItem.TYPE_APP: {
                 AppIconView v = new AppIconView(this);
-                v.setShowLabel(prefs.isShowLabels());
                 bindDashboardIcon(v, item);
                 // Dashboard icons only launch. App info / uninstall live in the drawer.
                 v.setOnClickListener(x -> launch(v.getEntry(), v));
@@ -267,6 +276,8 @@ public class LauncherActivity extends AppCompatActivity
     private void bindDashboardIcon(AppIconView v, DashboardItem item) {
         AppEntry e = repo.find(item.component);
         v.bind(e, item.packageName());
+        v.setCustomLabel(item.customLabel);
+        v.setShowLabel(item.showsLabel(prefs.isShowLabels()));
     }
 
     private View placeholder(String text) {
@@ -300,6 +311,51 @@ public class LauncherActivity extends AppCompatActivity
         }
     }
 
+    @Override
+    public void onSelectionChanged(DashboardItem selected) {
+        updateItemOptionsButton(selected);
+    }
+
+    private void updateItemOptionsButton(DashboardItem selected) {
+        boolean enabled = selected != null && selected.type == DashboardItem.TYPE_APP;
+        btnItemOptions.setEnabled(enabled);
+        btnItemOptions.setAlpha(enabled ? 1f : 0.35f);
+    }
+
+    /** Label options of one dashboard app shortcut: Default / Show / Hide plus a custom text. */
+    private void showLabelOptions(DashboardItem item) {
+        View content = getLayoutInflater().inflate(R.layout.dialog_shortcut_label, null, false);
+        RadioGroup group = content.findViewById(R.id.label_mode);
+        RadioButton def = content.findViewById(R.id.mode_default);
+        def.setText(getString(R.string.label_default, getString(prefs.isShowLabels()
+                ? R.string.label_default_shown : R.string.label_default_hidden)));
+        group.check(item.labelMode == DashboardItem.LABEL_SHOW ? R.id.mode_show
+                : item.labelMode == DashboardItem.LABEL_HIDE ? R.id.mode_hide : R.id.mode_default);
+        TextInputLayout labelLayout =
+                content.findViewById(R.id.custom_label_layout);
+        EditText text = content.findViewById(R.id.custom_label);
+        AppEntry e = repo.find(item.component);
+        labelLayout.setPlaceholderText(e != null ? e.label : item.packageName());
+        if (item.customLabel != null) text.setText(item.customLabel);
+
+        openDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(e != null ? e.label : item.packageName())
+                .setView(content)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    int checked = group.getCheckedRadioButtonId();
+                    item.labelMode = checked == R.id.mode_show ? DashboardItem.LABEL_SHOW
+                            : checked == R.id.mode_hide ? DashboardItem.LABEL_HIDE
+                            : DashboardItem.LABEL_DEFAULT;
+                    String t = text.getText() == null ? "" : text.getText().toString().trim();
+                    item.customLabel = t.isEmpty() ? null : t;
+                    store.save();
+                    View v = dashboard.viewFor(item.id);
+                    if (v instanceof AppIconView) bindDashboardIcon((AppIconView) v, item);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void setEditMode(boolean on) {
         editMode = on;
         dashboard.setEditMode(on);
@@ -311,6 +367,7 @@ public class LauncherActivity extends AppCompatActivity
         btnSettings.setVisibility(normal);
         btnAddApp.setVisibility(edit);
         btnAddWidget.setVisibility(edit);
+        btnItemOptions.setVisibility(edit);
         btnDone.setVisibility(edit);
         indicator.animate().alpha(on ? 0f : 1f).setDuration(150).start();
         updateEmptyHint();
@@ -557,7 +614,9 @@ public class LauncherActivity extends AppCompatActivity
             case Prefs.K_SHOW_LABELS:
                 for (DashboardItem item : store.getItems()) {
                     View v = dashboard.viewFor(item.id);
-                    if (v instanceof AppIconView) ((AppIconView) v).setShowLabel(prefs.isShowLabels());
+                    if (v instanceof AppIconView) {
+                        ((AppIconView) v).setShowLabel(item.showsLabel(prefs.isShowLabels()));
+                    }
                 }
                 break;
             case Prefs.K_DRAWER_COLS:

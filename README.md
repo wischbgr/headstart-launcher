@@ -26,6 +26,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - **Edit mode** (pencil, top right): add app / add widget; tap to select, drag to move,
   drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
   (red preview, the item jumps back).
+  The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
+  label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
 - **Settings** (gear, top right): dashboard grid size, show labels, drawer columns/rows,
   hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
 

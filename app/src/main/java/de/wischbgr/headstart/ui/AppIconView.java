@@ -26,6 +26,7 @@ public class AppIconView extends View {
 
     private AppEntry entry;
     private String fallbackLabel = "";
+    private String customLabel;
     private boolean showLabel = true;
     /** 0 = icon fills the available space. */
     private int fixedIconSize = 0;
@@ -62,7 +63,16 @@ public class AppIconView extends View {
     }
 
     public String getLabel() {
+        if (customLabel != null && !customLabel.isEmpty()) return customLabel;
         return entry != null ? entry.label : fallbackLabel;
+    }
+
+    /** Text shown instead of the app name; null or empty = app name. */
+    public void setCustomLabel(String label) {
+        customLabel = label;
+        setContentDescription(getLabel());
+        layoutContent();
+        invalidate();
     }
 
     public void setShowLabel(boolean show) {

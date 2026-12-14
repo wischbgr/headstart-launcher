@@ -6,6 +6,14 @@
     <string name="add_app">Add app</string>
     <string name="add_widget">Add widget</string>
     <string name="done">Done</string>
+    <string name="item_options">Shortcut label options</string>
+    <string name="label_default">Default (%s)</string>
+    <string name="label_default_shown">shown</string>
+    <string name="label_default_hidden">hidden</string>
+    <string name="label_show">Show</string>
+    <string name="label_hide">Hide</string>
+    <string name="custom_label">Custom label</string>
+    <string name="custom_label_helper">Empty = app name. Applies to this shortcut only.</string>
     <string name="empty_hint">Tap the pencil to add apps and widgets</string>
 
     <string name="app_info">App info</string>

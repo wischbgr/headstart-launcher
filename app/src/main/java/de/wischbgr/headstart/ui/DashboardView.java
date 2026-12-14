@@ -46,6 +46,9 @@ public class DashboardView extends ViewGroup {
 
         /** The item's view got a new pixel size (e.g. to update widget size options). */
         void onItemSizeChanged(DashboardItem item, View view, int widthPx, int heightPx);
+
+        /** Edit-mode selection changed; null = nothing selected. */
+        void onSelectionChanged(DashboardItem selected);
     }
 
     public interface ViewFactory {
@@ -198,7 +201,7 @@ public class DashboardView extends ViewGroup {
             }
             itemOfView.put(v, it);
         }
-        if (selectedId != NONE && !ids.contains(selectedId)) selectedId = NONE;
+        if (selectedId != NONE && !ids.contains(selectedId)) select(NONE);
         requestLayout();
         invalidate();
     }
@@ -208,8 +211,18 @@ public class DashboardView extends ViewGroup {
     }
 
     public void setSelected(long id) {
-        selectedId = id;
+        select(id);
         invalidate();
+    }
+
+    public DashboardItem getSelectedItem() {
+        return findItem(selectedId);
+    }
+
+    private void select(long id) {
+        if (id == selectedId) return;
+        selectedId = id;
+        if (listener != null) listener.onSelectionChanged(findItem(id));
     }
 
     public boolean isEditMode() {
@@ -219,7 +232,7 @@ public class DashboardView extends ViewGroup {
     public void setEditMode(boolean on) {
         if (editMode == on) return;
         editMode = on;
-        selectedId = NONE;
+        select(NONE);
         resetGesture();
         invalidate();
     }
@@ -436,13 +449,13 @@ public class DashboardView extends ViewGroup {
         }
         DashboardItem hit = itemAt(x, y);
         if (hit != null) {
-            selectedId = hit.id;
+            select(hit.id);
             touchItem = hit;
             mode = MODE_MOVE;
             View v = views.get(hit.id);
             if (v != null) v.bringToFront();
         } else {
-            selectedId = NONE;
+            select(NONE);
         }
     }
 

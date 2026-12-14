@@ -43,6 +43,14 @@
             android:src="@drawable/ic_widgets"
             android:visibility="gone" />
 
+        <!-- Enabled only while an app shortcut is selected. -->
+        <ImageButton
+            android:id="@+id/btn_item_options"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/item_options"
+            android:src="@drawable/ic_label"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/btn_done"
             style="@style/Widget.Headstart.ToolButton"
