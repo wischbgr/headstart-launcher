@@ -50,6 +50,8 @@ public final class DashboardItem {
     public int labelMode = LABEL_DEFAULT;
     /** TYPE_APP: text shown instead of the app name for this shortcut only; null = app name. */
     public String customLabel;
+    /** TYPE_ACTION: hide the small app icon (badge) on the action icon. */
+    public boolean hideBadge;
 
     public DashboardItem(long id, int type, int x, int y, int w, int h,
                          String component, int widgetId, String builtin) {
@@ -93,6 +95,7 @@ public final class DashboardItem {
         if (builtin != null) o.put("builtin", builtin);
         if (labelMode != LABEL_DEFAULT) o.put("labelMode", labelMode);
         if (customLabel != null) o.put("customLabel", customLabel);
+        if (hideBadge) o.put("hideBadge", true);
         if (actionKind != null) o.put("actionKind", actionKind);
         if (actionPackage != null) o.put("actionPackage", actionPackage);
         if (shortcutId != null) o.put("shortcutId", shortcutId);
@@ -112,6 +115,7 @@ public final class DashboardItem {
                 o.has("builtin") ? o.optString("builtin") : null);
         item.labelMode = o.optInt("labelMode", LABEL_DEFAULT);
         item.customLabel = o.has("customLabel") ? o.optString("customLabel") : null;
+        item.hideBadge = o.optBoolean("hideBadge", false);
         item.actionKind = o.has("actionKind") ? o.optString("actionKind") : null;
         item.actionPackage = o.has("actionPackage") ? o.optString("actionPackage") : null;
         item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;

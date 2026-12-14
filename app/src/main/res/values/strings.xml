@@ -35,8 +35,10 @@
     <string name="label_default_hidden">hidden</string>
     <string name="label_show">Show</string>
     <string name="label_hide">Hide</string>
+    <string name="show_badge">Show small app icon</string>
     <string name="custom_label">Custom label</string>
     <string name="custom_label_helper">Empty = app name. Applies to this shortcut only.</string>
+    <string name="custom_label_helper_action">Empty = action name. Applies to this action only.</string>
     <string name="empty_hint">Tap the pencil to add apps and widgets</string>
 
     <string name="app_info">App info</string>

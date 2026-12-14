@@ -22,6 +22,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.RadioButton;
@@ -383,7 +384,7 @@ public class LauncherActivity extends AppCompatActivity
 
     private void bindActionTile(AppIconView v, DashboardItem item) {
         Bitmap[] icons = ActionIcons.load(this, item.id);
-        v.bindIcon(icons[0], icons[1], item.title);
+        v.bindIcon(icons[0], item.hideBadge ? null : icons[1], item.title);
         v.setCustomLabel(item.customLabel);
         v.setShowLabel(item.showsLabel(prefs.isShowLabels()));
     }
@@ -453,6 +454,11 @@ public class LauncherActivity extends AppCompatActivity
                 : e != null ? e.label : item.packageName();
         labelLayout.setPlaceholderText(name);
         if (item.customLabel != null) text.setText(item.customLabel);
+        CheckBox badge = content.findViewById(R.id.show_badge);
+        boolean isAction = item.type == DashboardItem.TYPE_ACTION;
+        badge.setVisibility(isAction ? View.VISIBLE : View.GONE);
+        if (isAction) labelLayout.setHelperText(getString(R.string.custom_label_helper_action));
+        badge.setChecked(!item.hideBadge);
 
         openDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(name)
@@ -464,6 +470,7 @@ public class LauncherActivity extends AppCompatActivity
                             : DashboardItem.LABEL_DEFAULT;
                     String t = text.getText() == null ? "" : text.getText().toString().trim();
                     item.customLabel = t.isEmpty() ? null : t;
+                    if (isAction) item.hideBadge = !badge.isChecked();
                     store.save();
                     View v = dashboard.viewFor(item.id);
                     if (v instanceof AppIconView) {

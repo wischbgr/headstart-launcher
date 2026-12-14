@@ -53,4 +53,12 @@
             android:maxLength="40"
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
+
+    <!-- Actions only: the small app icon on the action icon. -->
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/show_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/show_badge"
+        android:visibility="gone" />
 </LinearLayout>

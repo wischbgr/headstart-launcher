@@ -37,6 +37,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   icons are saved once to `files/actions/<id>.png`.
   The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
   label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
+  For actions it also has "Show small app icon" (the app badge on the action icon).
 - **Add to home screen from apps** (Android 8+, only while Headstart is the default home app): apps that pin a
   shortcut (e.g. Chrome "Add to Home screen", Maps routes) or a widget (`requestPinAppWidget`) get it placed at the
   first free spot; the launcher switches to edit mode with the new tile selected so it can be moved right away.
