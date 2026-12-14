@@ -129,33 +129,35 @@ public class AppIconView extends View {
         int textW = Math.max(1, Math.round(w - 2 * pad));
         float minIcon = 20 * density;
 
-        // Room for the label: the icon must keep at least 60 % of the size it has with one
-        // full-size line, and at least 20 dp. No label at all if even one line doesn't fit.
-        labelLayout = null;
-        String text = getLabel();
+        // The icon size depends only on the tile size and whether labels are shown, never on the
+        // label text: tile width, capped so that one full-size label line fits below it.
         float oneLine = lineHeight(labelSizeMax);
-        if (showLabel && !text.isEmpty() && h - 2 * pad - oneLine - gap >= minIcon) {
-            float iconOneLine = Math.min(w - 2 * pad, h - 2 * pad - oneLine - gap);
-            float maxLabelH = h - 2 * pad - gap - Math.max(minIcon, iconOneLine * 0.6f);
-            labelLayout = fitLabel(text, textW, maxLabelH);
-        }
-
-        float labelSpace = labelLayout != null ? labelLayout.getHeight() + gap : 0;
-        float avail = Math.min(w - 2 * pad, h - 2 * pad - labelSpace);
+        boolean label = showLabel && h - 2 * pad - oneLine - gap >= minIcon;
+        float reserve = label ? oneLine + gap : 0;
+        float avail = Math.min(w - 2 * pad, h - 2 * pad - reserve);
         float size = fixedIconSize > 0 ? Math.min(fixedIconSize, avail) : avail;
         size = Math.max(size, 0);
-        float top = (h - size - labelSpace) / 2f;
+        // Centred as icon + one line, so icons line up whatever the labels say; a longer
+        // label uses the free space below.
+        float top = (h - size - reserve) / 2f;
         iconRect.set((w - size) / 2f, top, (w + size) / 2f, top + size);
         float b = size * 0.42f;
         // Inside the icon bounds, so it is never clipped by the view edge.
         badgeRect.set(iconRect.right - b, iconRect.bottom - b, iconRect.right, iconRect.bottom);
         labelTop = top + size + gap;
+
+        labelLayout = null;
+        String text = getLabel();
+        if (label && !text.isEmpty()) {
+            labelLayout = fitLabel(text, textW, h - pad - labelTop);
+        }
     }
 
     /**
-     * Fits the label into textW × maxH, in this order: one line, shrinking 13 → 11 sp; then two
-     * (and three, if the height allows) lines, shrinking 13 → 9 sp. Words are never split. Only if
-     * nothing fits: the smallest size, as many lines as fit, ellipsized.
+     * Fits the label into textW × maxH (the space below the icon), in this order: one line,
+     * shrinking 13 → 11 sp; then two (and three) lines, shrinking 13 → 9 sp, as far as the height
+     * allows; then one line down to 9 sp. Words are never split. Only if nothing fits: the
+     * smallest size, as many lines as fit, ellipsized.
      */
     private StaticLayout fitLabel(String text, int textW, float maxH) {
         float step = 0.5f * getResources().getDisplayMetrics().scaledDensity;
@@ -171,6 +173,11 @@ public class AppIconView extends View {
                 StaticLayout l = build(text, p, textW, Integer.MAX_VALUE, false);
                 if (l.getLineCount() <= lines) return l;
             }
+        }
+        // No room for more lines: one line, shrinking further down to 9 sp.
+        for (float sz = labelSizeOneLineMin - step; sz >= labelSizeMin - 0.01f; sz -= step) {
+            TextPaint p = paintFor(sz);
+            if (p.measureText(text) <= textW) return build(text, p, textW, 1, false);
         }
         TextPaint p = paintFor(labelSizeMin);
         int lines = Math.max(1, Math.min(3, (int) (maxH / lineHeight(labelSizeMin))));
