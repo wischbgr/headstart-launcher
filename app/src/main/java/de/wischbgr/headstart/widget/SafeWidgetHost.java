@@ -11,19 +11,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * AppWidgetHost that hands out {@link SafeWidgetView}s: widget layouts are inflated on background
- * threads, updates are rate limited, and a widget that throws can't take the launcher down.
+ * AppWidgetHost that hands out {@link SafeWidgetView}s: widget content is inflated and measured on
+ * background threads, updates are rate limited, and a widget that throws can't take the launcher down.
  */
 public final class SafeWidgetHost extends AppWidgetHost {
 
-    /** Shared by all widget views; two threads, so one slow widget doesn't hold up the others. */
+    /** Inflates and measures widget content; two threads, so one slow widget doesn't hold up the others. */
     private static final ExecutorService INFLATER = Executors.newFixedThreadPool(2, new java.util.concurrent.ThreadFactory() {
         private final AtomicInteger n = new AtomicInteger();
 
         @Override
         public Thread newThread(Runnable r) {
             return new Thread(() -> {
-                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                // Normal priority: below the UI and render threads (-10), but not in the background
+                // cpu group, which leaves widgets seconds late on the head unit.
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT);
                 r.run();
             }, "widget-inflater-" + n.incrementAndGet());
         }
@@ -35,9 +37,6 @@ public final class SafeWidgetHost extends AppWidgetHost {
 
     @Override
     protected AppWidgetHostView onCreateView(Context context, int appWidgetId, AppWidgetProviderInfo appWidget) {
-        SafeWidgetView v = new SafeWidgetView(context);
-        // Must be set before the host applies the first RemoteViews (right after onCreateView).
-        v.setExecutor(INFLATER);
-        return v;
+        return new SafeWidgetView(context, INFLATER);
     }
 }

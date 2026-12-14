@@ -1,7 +1,6 @@
 package de.wischbgr.headstart.widget;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.ContextWrapper;
 import android.view.LayoutInflater;
 
@@ -10,7 +9,7 @@ import android.view.LayoutInflater;
  * LayoutInflater. The activity's inflater carries AppCompat's factory, which turns ImageView,
  * TextView etc. into AppCompat* subclasses; RemoteViews then refuses calls like setImageBitmap
  * on them ("can't use method with RemoteViews") and the widget shows "Couldn't add widget".
- * This wrapper hands out a plain platform inflater instead. Everything else (starting activities
+ * This wrapper hands out a plain {@link WidgetInflater} instead. Everything else (starting activities
  * from widget clicks, theme, resources) still goes to the activity.
  */
 public final class WidgetContext extends ContextWrapper {
@@ -27,9 +26,8 @@ public final class WidgetContext extends ContextWrapper {
         if (LAYOUT_INFLATER_SERVICE.equals(name)) {
             synchronized (this) {
                 if (inflater == null) {
-                    // The application context's inflater has no factory; clone it for this context.
-                    Context app = getApplicationContext();
-                    inflater = LayoutInflater.from(app).cloneInContext(this);
+                    // No AppCompat factory, and remembers where view classes live.
+                    inflater = new WidgetInflater(this);
                 }
                 return inflater;
             }
