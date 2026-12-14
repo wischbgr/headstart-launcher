@@ -47,6 +47,25 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   `PinRequestActivity` receives the request in its own task (the system starts it with CLEAR_TASK) and forwards it.
   Debug builds have `.debug.PinTestActivity` (`am start -n de.wischbgr.headstart/.debug.PinTestActivity --es what
   shortcut|widget`).
+- **Head unit widgets** (built-in, replacing the stock ZQ launcher's cards; offered only where the ZiQi
+  carService exists, so not on the emulator except GPS). Each card is a rounded panel in the drawer panel style
+  and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
+  subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
+  Tapping the card outside the buttons opens the app.
+  - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
+    `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.
+  - **Music** (USB/SD player): title, artist · album, track n/total, progress, cover art (from the player's
+    image provider). Controls go to the player by the `android.car.action.MEDIA_CMD` broadcast.
+  - **Bluetooth music**: AVRCP title/artist, phone name; A2DP prev / play-pause / next.
+  - **Bluetooth phone**: connected phone, call state.
+  - **GPS**: speed, satellites used/in view, heading, accuracy (Android location; tap asks for the permission
+    if it is missing).
+  - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
+    `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
+
+  Like the stock cards, prev/play/next only control their app while it is the audio source; otherwise the first
+  press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
+  from the card also switches the source.
 - **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
   hidden apps, background (solid colour or image with a crop dialog), FPS/jank overlay.
 
@@ -61,6 +80,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 | Drawer grid | Auto from screen size, can be overridden |
 | Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
 | App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
+| Head unit widgets | Radio, Music, BT music, BT phone, GPS, TPMS; data from carService like the stock launcher; Headstart style |
 
 ## Performance notes
 
@@ -75,11 +95,13 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 ```
 de.wischbgr.headstart
 ├── HeadstartApp, Prefs, LauncherActivity
+├── car/       CarLink (raw-binder client of the ZiQi carService), CarKeys (keys, requests, ids)
 ├── actions/   ActionCatalog (discovery), ActionController (picker, launch, pins), ActionIcons
 ├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
 ├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
+│   └── car/   CarCardView (card layout), CarServiceCard, Radio/Music/BtMusic/BtPhone/Gps/TpmsWidgetView
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
 ```
 
@@ -87,3 +109,12 @@ de.wischbgr.headstart
 
 Implement `BuiltinWidget` (kind, label, default size in dp, `createView`) and add it to
 `BuiltinWidgets.ALL`. The `kind` string is saved in `dashboard.json`, so keep it stable.
+`isAvailable(Context)` hides a widget from the picker (e.g. without carService).
+
+### The ZiQi carService (`car/CarLink`)
+
+The stock apps talk to `ServiceManager.getService("car")` (`android.car.server.ICarService`) through a vendor
+library. `CarLink` speaks the same binder protocol directly (registerCallback = 1, requestSync = 5,
+requestOneway = 6; values with `request.dm.get_value`, changes as `callback.dm.data_changed`). It works from an
+untrusted app on the unit. `adb shell dumpsys car` lists the registered clients (Headstart is one) and every
+current value, e.g. `state.app.cur_source` (65536 radio, 65537 BT music, 65539 none, 65555 music).

@@ -44,6 +44,7 @@ public final class WidgetPickerAdapter extends BaseAdapter {
         this.density = context.getResources().getDisplayMetrics().densityDpi;
         float d = context.getResources().getDisplayMetrics().density;
         for (BuiltinWidget w : BuiltinWidgets.ALL) {
+            if (!w.isAvailable(context)) continue;
             entries.add(new Entry(w, null, context.getString(w.labelRes()),
                     context.getString(R.string.builtin_subtitle)));
         }

@@ -1,0 +1,85 @@
+package de.wischbgr.headstart.widget.car;
+
+import android.content.Context;
+import android.widget.ImageButton;
+
+import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.car.CarKeys;
+import de.wischbgr.headstart.car.CarLink;
+
+/** Bluetooth audio (A2DP/AVRCP): title, artist, phone; prev / play-pause / next. */
+public class BtMusicWidgetView extends CarServiceCard {
+
+    private String title, artist, device;
+    private boolean playing, connected;
+    private final ImageButton play;
+
+    public BtMusicWidgetView(Context context) {
+        super(context, R.drawable.ic_car_bluetooth, 0xFF42A5F5,
+                CarKeys.BT_AVRCP_INFO, CarLink.TYPE_STRING_ARRAY,
+                CarKeys.BT_A2DP_STATE, CarLink.TYPE_INT,
+                CarKeys.BT_HFP_STATE, CarLink.TYPE_INT,
+                CarKeys.BT_REMOTE_NAME, CarLink.TYPE_STRING);
+        setOpenTarget("android.car.app.bt", "android.car.app.bt.BtMainMusic");
+        addButton(R.drawable.ic_car_prev, R.string.car_prev, false, () -> command(CarKeys.BT_A2DP_PREV));
+        play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, () -> command(CarKeys.BT_A2DP_PLAY_PAUSE));
+        addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> command(CarKeys.BT_A2DP_NEXT));
+        setCaption(context.getString(R.string.builtin_bt_music));
+    }
+
+    /** Controls act on the BT source; otherwise the first press switches to it (like the stock card). */
+    private void command(String req) {
+        if (currentSource != CarKeys.APP_BT_MUSIC) {
+            enterApp(CarKeys.APP_BT_MUSIC);
+            return;
+        }
+        CarLink.get().requestOneway(req, null);
+    }
+
+    @Override
+    protected void onData(String key, Object value) {
+        switch (key) {
+            case CarKeys.BT_AVRCP_INFO:
+                String[] a = value instanceof String[] ? (String[]) value : null;
+                title = a != null && a.length > 0 ? a[0] : null;
+                artist = a != null && a.length > 1 ? a[1] : null;
+                break;
+            case CarKeys.BT_A2DP_STATE:
+                playing = asInt(value, 0) == CarKeys.A2DP_PLAYING;
+                break;
+            case CarKeys.BT_HFP_STATE:
+                int s = asInt(value, 0);
+                connected = s >= CarKeys.HFP_CONNECTED;
+                break;
+            case CarKeys.BT_REMOTE_NAME:
+                device = value instanceof String ? (String) value : null;
+                break;
+            default:
+                break;
+        }
+    }
+
+    @Override
+    protected void refresh() {
+        Context c = getContext();
+        boolean hasDevice = device != null && !device.isEmpty();
+        setCaption(hasDevice ? device : c.getString(R.string.builtin_bt_music));
+        if (!connected) {
+            setTitle(c.getString(R.string.car_bt_music_not_connected));
+            setSubtitle(null);
+        } else if (title != null && !title.isEmpty()) {
+            setTitle(title);
+            setSubtitle(artist);
+        } else {
+            setTitle(c.getString(R.string.builtin_bt_music));
+            setSubtitle(c.getString(R.string.car_nothing_playing));
+        }
+        boolean showPause = playing && currentSource == CarKeys.APP_BT_MUSIC;
+        setButtonIcon(play, showPause ? R.drawable.ic_car_pause : R.drawable.ic_car_play);
+    }
+
+    @Override
+    protected void onUnavailable() {
+        setTitle(getContext().getString(R.string.car_unavailable));
+    }
+}

@@ -21,4 +21,9 @@ public interface BuiltinWidget {
     int defaultHeightDp();
 
     View createView(Context context);
+
+    /** Offered in the widget picker only if this is true (e.g. needs the head unit's car service). */
+    default boolean isAvailable(Context context) {
+        return true;
+    }
 }
