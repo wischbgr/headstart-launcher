@@ -110,7 +110,6 @@ public class TpmsWidgetView extends View implements StyleableWidget {
     private void applyStyle() {
         panelPaint.setColor(style.backgroundColor(defaultBackgroundColor()));
         mask.setCornerRadius(style.cornerPx(defaultCornerDp(), density));
-        icon.setTint(style.textColor(0xB3));
         invalidate();
     }
 
@@ -147,6 +146,7 @@ public class TpmsWidgetView extends View implements StyleableWidget {
         icon.draw(canvas);
         text.setTextSize(headerPx);
         text.setTextAlign(Paint.Align.LEFT);
+        icon.setTint(warning ? 0xFFFF5252 : 0xFF26C6DA);
         text.setColor(warning ? 0xFFFF5252 : style.textColor(0xB3));
         text.setFakeBoldText(false);
         float capX = pad + is + 5 * density;

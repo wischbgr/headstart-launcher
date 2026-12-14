@@ -30,6 +30,12 @@ public class GpsWidgetView extends WidgetCardView {
     private static final int REQ_LOCATION = 0x6750;
     /** Tap opens the first installed: GPS Test (Chartcross), then the head unit's GPS app. */
     private static final String[] OPEN_APPS = {"com.chartcross.gpstest", "android.car.app.gps"};
+    /** Header (icon + "GPS") by state: no satellites / off, no fix, poor fix, good fix. */
+    private static final int RED = 0xFFEF5350;
+    private static final int ORANGE = 0xFFFFA726;
+    private static final int YELLOW = 0xFFFFEE58;
+    private static final int GREEN = 0xFF66BB6A;
+    private static final float GOOD_ACCURACY_M = 10f;
     private static final String[] DIRS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     private final LocationManager lm;
@@ -182,11 +188,13 @@ public class GpsWidgetView extends WidgetCardView {
         if (!permitted()) {
             setTitle(c.getString(R.string.car_gps_no_permission));
             setSubtitle(c.getString(R.string.car_gps_tap_to_allow));
+            resetHeaderColor();
             return;
         }
         if (lm != null && !lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
             setTitle(c.getString(R.string.car_gps_off));
             setSubtitle(null);
+            setHeaderColor(RED, true);
             return;
         }
         boolean fresh = last != null && SystemClock.elapsedRealtime() - lastFixAt < 5000;
@@ -202,10 +210,13 @@ public class GpsWidgetView extends WidgetCardView {
             setSubtitle(sub);
             setCaption(c.getString(R.string.builtin_gps)
                     + (last.hasAccuracy() ? String.format(Locale.ROOT, " · ±%.0f m", last.getAccuracy()) : ""));
+            boolean good = last.hasAccuracy() && last.getAccuracy() <= GOOD_ACCURACY_M;
+            setHeaderColor(good ? GREEN : YELLOW, true);
         } else {
             setTitle(c.getString(R.string.car_gps_no_fix));
             setSubtitle(sats);
             setCaption(c.getString(R.string.builtin_gps));
+            setHeaderColor(inView == 0 ? RED : ORANGE, true);
         }
     }
 }

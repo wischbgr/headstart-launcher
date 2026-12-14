@@ -56,6 +56,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private final GradientDrawable panelMask = new GradientDrawable();
     private final List<GradientDrawable> buttonCircles = new ArrayList<>();
     private WidgetStyle style = WidgetStyle.DEFAULT;
+    /** Colour of the header icon (the card's colour unless set), and whether the caption takes it too. */
+    private int headerColor;
+    private boolean captionColored;
 
     private float progress = -1f;
     private boolean showProgress;
@@ -65,6 +68,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     public WidgetCardView(Context context, int iconRes, int tint) {
         super(context);
         this.tint = tint;
+        this.headerColor = tint;
         density = getResources().getDisplayMetrics().density;
         setWillNotDraw(false);
         setClipChildren(false);
@@ -131,6 +135,22 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             t.setText(s);
             requestLayout(); // text sizes follow the text
         }
+    }
+
+    /**
+     * Colour of the header icon, e.g. for a state (GPS fix, call); by default the card's colour.
+     * With {@code caption} the header text takes it too.
+     */
+    protected void setHeaderColor(int color, boolean caption) {
+        if (color == headerColor && caption == captionColored) return;
+        headerColor = color;
+        captionColored = caption;
+        applyStyle();
+    }
+
+    /** Back to the card's own colour. */
+    protected void resetHeaderColor() {
+        setHeaderColor(tint, false);
     }
 
     /** 0..1, or negative to hide the bar. */
@@ -246,8 +266,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         panelMask.setCornerRadius(cornerPx());
         int fg = style.textColor(0xFF);
         int fg2 = style.textColor(0xB3);
-        headerIcon.setImageTintList(ColorStateList.valueOf(fg2));
-        caption.setTextColor(fg2);
+        headerIcon.setImageTintList(ColorStateList.valueOf(headerColor));
+        caption.setTextColor(captionColored ? headerColor : fg2);
         title.setTextColor(fg);
         subtitle.setTextColor(fg2);
         progressBg.setColor(style.textColor(0x33));

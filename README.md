@@ -73,6 +73,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
     `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
 
+  Header icons are coloured: Radio orange, Music purple, Bluetooth blue (the phone turns green during a call),
+  Tyre pressure cyan (red on a warning). The GPS icon and "GPS" show the state: red = no satellites or GPS off,
+  orange = no fix, yellow = fix worse than ±10 m, green = good fix.
+
   Like the stock cards, prev/play/next only control their app while it is the audio source; otherwise the first
   press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
   from the card also switches the source.

@@ -8,7 +8,7 @@ package de.wischbgr.headstart.plugin;
 public final class PluginApi {
 
     /** Changes whenever this API changes incompatibly; plugins built for another version are ignored. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     public static final String ACTION = "de.wischbgr.headstart.action.WIDGET_PLUGIN";
     public static final String META_ENTRY = "de.wischbgr.headstart.plugin.entry";

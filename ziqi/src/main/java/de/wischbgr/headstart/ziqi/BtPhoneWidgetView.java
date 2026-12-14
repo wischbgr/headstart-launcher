@@ -11,7 +11,7 @@ public class BtPhoneWidgetView extends CarServiceCard {
     private String device;
 
     public BtPhoneWidgetView(Context context) {
-        super(context, R.drawable.ic_car_phone, 0xFF66BB6A,
+        super(context, R.drawable.ic_car_phone, 0xFF42A5F5,
                 CarKeys.BT_HFP_STATE, CarLink.TYPE_INT,
                 CarKeys.BT_REMOTE_NAME, CarLink.TYPE_STRING);
         setOpenTarget("android.car.app.bt", "android.car.app.bt.BtMain");
@@ -49,6 +49,10 @@ public class BtPhoneWidgetView extends CarServiceCard {
                 break;
         }
         setSubtitle(state != 0 ? c.getString(state) : null);
+        // Bluetooth blue; green while a call is going on.
+        boolean call = hfp == CarKeys.HFP_CALL_OUT || hfp == CarKeys.HFP_CALL_IN || hfp == CarKeys.HFP_TALKING;
+        if (call) setHeaderColor(0xFF66BB6A, true);
+        else resetHeaderColor();
     }
 
     @Override
