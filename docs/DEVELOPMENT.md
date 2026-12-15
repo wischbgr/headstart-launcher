@@ -14,6 +14,19 @@ adb shell cmd package set-home-activity de.wischbgr.headstart/.LauncherActivity
 
 Or open the folder in Android Studio.
 
+Release builds (`./gradlew :app:assembleRelease :ziqi:assembleRelease`) are signed with the key named in a
+`keystore.properties` file in the project root, which git ignores (never commit it or the key):
+
+```properties
+storeFile=/path/to/release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+Without that file release builds fall back to the debug key. Headstart and its plugins must be signed with the
+same key; Android also refuses to update an app signed with another key, so switching keys needs an uninstall.
+
 ## Emulator (matches the head unit)
 
 An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/create_avd.sh`.

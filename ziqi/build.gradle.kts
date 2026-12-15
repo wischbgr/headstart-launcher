@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -16,11 +18,28 @@ android {
         versionName = "0.1.0-draft"
     }
 
+    signingConfigs {
+        // Release key from keystore.properties in the project root (local only, git-ignored):
+        // storeFile, storePassword, keyAlias, keyPassword. Without it release builds use the debug key.
+        val keyProps = Properties()
+        val keyFile = rootProject.file("keystore.properties")
+        if (keyFile.exists()) {
+            keyFile.inputStream().use { keyProps.load(it) }
+            create("release") {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Headstart loads the entry class by name: no shrinking or renaming.
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // The same key as Headstart (it loads only plugins signed like itself).
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
