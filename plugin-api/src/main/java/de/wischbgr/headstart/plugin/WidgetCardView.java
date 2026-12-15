@@ -301,10 +301,12 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         List<View> out = new ArrayList<>(ghosts);
         if (art.getVisibility() == VISIBLE && !none) out.add(art);
         for (View v : out) {
-            animateOut(v, v.animate().alpha(0f).setDuration(none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS)
+            int layer = layerOf(v);
+            animateOut(v, depth(layer), v.animate().alpha(0f).setDuration(none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS)
+                    .setStartDelay(layer * STAGGER_MS)
                     .setInterpolator(new android.view.animation.AccelerateInterpolator()));
         }
-        postDelayed(flipHalfway, none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS);
+        postDelayed(flipHalfway, (none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS) + 2 * STAGGER_MS);
     }
 
     private final Runnable flipHalfway = this::onFlipHalfway;
@@ -322,14 +324,15 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         in.add(subtitle);
         if (!none) in.add(art);
         for (View v : in) {
+            int layer = layerOf(v);
             resetTransform(v);
             v.setAlpha(0f);
-            if (!none) prepareIn(v);
+            if (!none) prepareIn(v, depth(layer));
             v.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
-                    .setDuration(FLIP_IN_MS)
+                    .setDuration(FLIP_IN_MS).setStartDelay(layer * STAGGER_MS)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         }
-        postDelayed(flipDone, FLIP_IN_MS);
+        postDelayed(flipDone, FLIP_IN_MS + 2 * STAGGER_MS);
     }
 
     private void onFlipDone() {
@@ -342,24 +345,41 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private boolean flipRunning;
     private final List<View> ghosts = new ArrayList<>();
 
-    /** The leaving move of the chosen animation, on top of the fade. */
-    private void animateOut(View v, android.view.ViewPropertyAnimator a) {
-        float dir = flipDir;
+    /**
+     * Parallax: the cover (layer 0) leads and moves the most, the title (1) follows a little later
+     * and moves less, the subtitle (2) last and least, like layers at different depths.
+     */
+    private static final long STAGGER_MS = 45;
+
+    private static float depth(int layer) {
+        return layer == 0 ? 1f : layer == 1 ? 0.7f : 0.45f;
+    }
+
+    private int layerOf(View v) {
+        if (v == title) return 1;
+        if (v == subtitle) return 2;
+        Object tag = v.getTag();
+        return tag instanceof Integer ? (Integer) tag : 0; // ghosts carry their layer
+    }
+
+    /** The leaving move of the chosen animation, scaled by the layer's depth, on top of the fade. */
+    private void animateOut(View v, float k, android.view.ViewPropertyAnimator a) {
+        float dir = flipDir * k;
         switch (flipKind) {
             case HostStyle.TRACK_FLIP_SIDEWAYS:
                 a.rotationY(-90 * dir);
                 break;
             case HostStyle.TRACK_TUMBLE:
-                a.rotationX(70 * dir).rotationY(-70 * dir).scaleX(0.85f).scaleY(0.85f);
+                a.rotationX(70 * dir).rotationY(-70 * dir).scaleX(1 - 0.15f * k).scaleY(1 - 0.15f * k);
                 break;
             case HostStyle.TRACK_ZOOM:
-                a.scaleX(0.8f).scaleY(0.8f);
+                a.scaleX(1 - 0.2f * k).scaleY(1 - 0.2f * k);
                 break;
             case HostStyle.TRACK_SLIDE:
                 a.translationX(-v.getWidth() * 0.35f * dir);
                 break;
             case HostStyle.TRACK_SWING:
-                v.setPivotX(dir > 0 ? 0 : v.getWidth()); // hinge on the left (⏮: on the right)
+                v.setPivotX(flipDir > 0 ? 0 : v.getWidth()); // hinge on the left (⏮: on the right)
                 a.rotationY(80 * dir);
                 break;
             case HostStyle.TRACK_NONE:
@@ -372,8 +392,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     /** Start state of the arriving move: the mirror of the leaving one. */
-    private void prepareIn(View v) {
-        float dir = flipDir;
+    private void prepareIn(View v, float k) {
+        float dir = flipDir * k;
         switch (flipKind) {
             case HostStyle.TRACK_FLIP_SIDEWAYS:
                 v.setRotationY(90 * dir);
@@ -381,18 +401,18 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             case HostStyle.TRACK_TUMBLE:
                 v.setRotationX(-70 * dir);
                 v.setRotationY(70 * dir);
-                v.setScaleX(0.85f);
-                v.setScaleY(0.85f);
+                v.setScaleX(1 - 0.15f * k);
+                v.setScaleY(1 - 0.15f * k);
                 break;
             case HostStyle.TRACK_ZOOM:
-                v.setScaleX(1.12f);
-                v.setScaleY(1.12f);
+                v.setScaleX(1 + 0.12f * k);
+                v.setScaleY(1 + 0.12f * k);
                 break;
             case HostStyle.TRACK_SLIDE:
                 v.setTranslationX(v.getWidth() * 0.35f * dir);
                 break;
             case HostStyle.TRACK_SWING:
-                v.setPivotX(dir > 0 ? v.getWidth() : 0); // comes in on the other hinge
+                v.setPivotX(flipDir > 0 ? v.getWidth() : 0); // comes in on the other hinge
                 v.setRotationY(-80 * dir);
                 break;
             default:
@@ -408,6 +428,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         v.draw(new Canvas(bm));
         ImageView g = new ImageView(getContext());
         g.setImageBitmap(bm);
+        g.setTag(layerOf(v));
         g.setCameraDistance(10000 * density);
         g.measure(exactly(v.getWidth()), exactly(v.getHeight()));
         g.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
