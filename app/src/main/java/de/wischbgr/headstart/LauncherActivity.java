@@ -900,6 +900,22 @@ public class LauncherActivity extends AppCompatActivity
         openDialog = b.show();
         setButtonIcon(openDialog, AlertDialog.BUTTON_NEUTRAL, R.drawable.ic_info);
         setButtonIcon(openDialog, AlertDialog.BUTTON_POSITIVE, R.drawable.ic_delete);
+        tintButton(openDialog, AlertDialog.BUTTON_POSITIVE, DESTRUCTIVE_RED);
+    }
+
+    /** Red for destructive dialog actions (same red as the GPS card's "no satellites"). */
+    private static final int DESTRUCTIVE_RED = 0xFFEF5350;
+
+    /** Colours a dialog button's text, icon and touch ripple. */
+    private static void tintButton(AlertDialog dialog, int which, int color) {
+        Button button = dialog.getButton(which);
+        if (button == null) return;
+        button.setTextColor(color);
+        if (button instanceof MaterialButton) {
+            MaterialButton mb = (MaterialButton) button;
+            mb.setIconTint(ColorStateList.valueOf(color));
+            mb.setRippleColor(ColorStateList.valueOf((color & 0x00FFFFFF) | 0x33000000));
+        }
     }
 
     /** Puts an icon in front of a dialog button's text (Material buttons tint it like the text). */
