@@ -1,6 +1,7 @@
 package de.wischbgr.headstart.widget;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.view.View;
 
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import de.wischbgr.headstart.R;
 
@@ -23,7 +25,9 @@ public final class BuiltinWidgets {
             new Simple("speed", R.string.builtin_speed, 180, 160, SpeedWidgetView::new),
             new Simple("altitude", R.string.builtin_altitude, 180, 110, AltitudeWidgetView::new),
             new Simple("compass", R.string.builtin_compass, 240, 130, CompassWidgetView::new),
-            new Simple("trip", R.string.builtin_trip, 180, 110, TripWidgetView::new)
+            new Simple("trip", R.string.builtin_trip, 180, 110, TripWidgetView::new),
+            new Simple("mobile", R.string.builtin_mobile, 200, 110, MobileWidgetView::new,
+                    c -> c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
     ));
 
     /** Widgets of the installed plugins; null until loaded (main thread only). */
@@ -72,13 +76,24 @@ public final class BuiltinWidgets {
         private final int label;
         private final int w, h;
         private final Function<Context, View> factory;
+        private final Predicate<Context> available;
 
         Simple(String kind, int label, int w, int h, Function<Context, View> factory) {
+            this(kind, label, w, h, factory, c -> true);
+        }
+
+        Simple(String kind, int label, int w, int h, Function<Context, View> factory, Predicate<Context> available) {
             this.kind = kind;
             this.label = label;
             this.w = w;
             this.h = h;
             this.factory = factory;
+            this.available = available;
+        }
+
+        @Override
+        public boolean isAvailable(Context context) {
+            return available.test(context);
         }
 
         @Override

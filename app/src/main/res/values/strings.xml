@@ -127,6 +127,11 @@
     <string name="drive_standing">Standing</string>
     <string name="trip_since">since %1$s</string>
     <string name="trip_reset_done">New trip started</string>
+    <string name="builtin_mobile">Mobile data</string>
+    <string name="mobile_no_sim">No SIM</string>
+    <string name="mobile_sim_locked">SIM locked</string>
+    <string name="mobile_airplane">Airplane mode</string>
+    <string name="mobile_no_service">No service</string>
     <string name="style_background">Background</string>
     <string name="style_default">Default</string>
     <string name="style_none">None</string>

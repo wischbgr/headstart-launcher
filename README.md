@@ -95,6 +95,11 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
     permission first if missing.
 
+- **Mobile data** (built in, offered where the device has telephony, no permission needed): reception of the
+  unit's own modem: four signal bars, generation (5G / 4G+ / 4G / 3G / 2G; dimmed while there is no mobile data
+  connection), operator and signal power (LTE: RSRP in dBm). Bars and dBm glide to new values. Instead it says
+  No SIM, SIM locked, Airplane mode or No service. Tap opens the mobile network settings.
+
   Like the stock cards, prev/play/next only control their app while it is the audio source; otherwise the first
   press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
   from the card also switches the source.
@@ -150,7 +155,8 @@ de.wischbgr.headstart
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
 │              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs),
-│              LocationHub, SmoothValue, TripCounter, DriveWidgetView (base) +
+│              PanelWidgetView (drawn widget base), SmoothValue, MobileWidgetView,
+│              LocationHub, TripCounter, DriveWidgetView (GPS base) +
 │              Speed/Altitude/Compass/TripWidgetView
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
 

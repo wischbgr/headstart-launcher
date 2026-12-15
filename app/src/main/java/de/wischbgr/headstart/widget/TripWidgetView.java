@@ -63,7 +63,7 @@ public class TripWidgetView extends DriveWidgetView implements TripCounter.Liste
     }
 
     @Override
-    protected void onTap() {
+    protected void onDriveTap() {
         trip.reset();
         Toast.makeText(getContext(), R.string.trip_reset_done, Toast.LENGTH_SHORT).show();
     }
