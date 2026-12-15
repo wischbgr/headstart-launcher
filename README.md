@@ -67,8 +67,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   bottom), so progress and controls stay put whatever the track, with a soft shadow over its lower edge, then progress and the controls centred
   below. Otherwise the normal layout.
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
-  title + artist); when it changes on a visible card the cover leaves while fading away (260 ms), then the
-  new cover comes in the opposite way while fading in (320 ms). How it moves is chosen in Settings → Dashboard
+  title + artist); when it changes on a visible card the cover and the texts leave while fading away (260 ms;
+  the old texts as pictures in the card's overlay), then the new ones come in the opposite way while fading in
+  (320 ms). How it moves is chosen in Settings → Dashboard
   (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
   shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
   or None (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the

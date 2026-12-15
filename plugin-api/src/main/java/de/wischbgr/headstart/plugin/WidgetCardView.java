@@ -105,6 +105,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         });
         art.setClipToOutline(true);
         art.setCameraDistance(10000 * density); // flat-looking flip, no fisheye
+        title.setCameraDistance(10000 * density);
+        subtitle.setCameraDistance(10000 * density);
         // Under everything: in the hero layout the header and the text lie on the cover.
         addView(art, 0);
         headerPill = new View(context);
@@ -259,16 +261,18 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
         android.util.Log.d("HeadstartCard", "track change " + (flipBackwards ? "back" : "forward") + " (" + why + ")");
         if (!isShown() || getWindowToken() == null) return;
+        if (burst && flipRunning) return; // more of the same change: the running animation carries on
         finishFlip();
+        flipRunning = true;
+        // The old texts leave as pictures (the views get the new texts right after this call).
+        addGhost(title);
+        addGhost(subtitle);
         title.setAlpha(0f);
         subtitle.setAlpha(0f);
-        if (art.getVisibility() == VISIBLE) {
-            flipWaiting = true;
-            hasPendingArt = false;
-            postDelayed(flipTimeout, FLIP_WAIT_MS);
-        } else {
-            fadeTextIn(0);
-        }
+        flipWaiting = true;
+        hasPendingArt = false;
+        if (art.getVisibility() == VISIBLE) postDelayed(flipTimeout, FLIP_WAIT_MS);
+        else startFlip();
     }
 
     /** The card's ⏮ (back = true) or ⏭ was pressed: the change it causes runs that way. */
@@ -283,119 +287,169 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     /**
-     * Out: the old cover leaves (turning, shrinking or sliding, by the chosen animation) while it
-     * fades away; at the half-way point it becomes the new cover, which comes in the opposite way
-     * while fading in. "dir" is -1 after the card's ⏮, so the motion runs backwards.
+     * Out: the old cover and texts leave (turning, shrinking or sliding, by the chosen animation)
+     * while they fade away; at the half-way point the new ones come in the opposite way while
+     * fading in. "dir" is -1 after ⏮, so the motion runs backwards.
      */
     private void startFlip() {
         if (!flipWaiting) return;
         flipWaiting = false;
         flipFirstHalf = true;
-        int kind = HostStyle.trackAnimation();
-        float dir = flipBackwards ? -1f : 1f;
-        float w = art.getWidth();
-        android.view.ViewPropertyAnimator out = art.animate().alpha(kind == HostStyle.TRACK_NONE ? 1f : 0f)
-                .setDuration(kind == HostStyle.TRACK_NONE ? 0 : FLIP_OUT_MS)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator());
-        switch (kind) {
+        flipKind = HostStyle.trackAnimation();
+        flipDir = flipBackwards ? -1f : 1f;
+        boolean none = flipKind == HostStyle.TRACK_NONE;
+        List<View> out = new ArrayList<>(ghosts);
+        if (art.getVisibility() == VISIBLE && !none) out.add(art);
+        for (View v : out) {
+            animateOut(v, v.animate().alpha(0f).setDuration(none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator()));
+        }
+        postDelayed(flipHalfway, none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS);
+    }
+
+    private final Runnable flipHalfway = this::onFlipHalfway;
+    private final Runnable flipDone = this::onFlipDone;
+
+    private void onFlipHalfway() {
+        flipFirstHalf = false;
+        if (hasPendingArt) applyArt(pendingArt);
+        hasPendingArt = false;
+        pendingArt = null;
+        removeGhosts();
+        boolean none = flipKind == HostStyle.TRACK_NONE;
+        List<View> in = new ArrayList<>();
+        in.add(title);
+        in.add(subtitle);
+        if (!none) in.add(art);
+        for (View v : in) {
+            resetTransform(v);
+            v.setAlpha(0f);
+            if (!none) prepareIn(v);
+            v.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
+                    .setDuration(FLIP_IN_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+        postDelayed(flipDone, FLIP_IN_MS);
+    }
+
+    private void onFlipDone() {
+        flipRunning = false;
+        for (View v : new View[]{art, title, subtitle}) v.resetPivot();
+    }
+
+    private int flipKind;
+    private float flipDir;
+    private boolean flipRunning;
+    private final List<View> ghosts = new ArrayList<>();
+
+    /** The leaving move of the chosen animation, on top of the fade. */
+    private void animateOut(View v, android.view.ViewPropertyAnimator a) {
+        float dir = flipDir;
+        switch (flipKind) {
             case HostStyle.TRACK_FLIP_SIDEWAYS:
-                out.rotationY(-90 * dir);
+                a.rotationY(-90 * dir);
                 break;
             case HostStyle.TRACK_TUMBLE:
-                out.rotationX(70 * dir).rotationY(-70 * dir).scaleX(0.85f).scaleY(0.85f);
+                a.rotationX(70 * dir).rotationY(-70 * dir).scaleX(0.85f).scaleY(0.85f);
                 break;
             case HostStyle.TRACK_ZOOM:
-                out.scaleX(0.8f).scaleY(0.8f);
+                a.scaleX(0.8f).scaleY(0.8f);
                 break;
             case HostStyle.TRACK_SLIDE:
-                out.translationX(-w * 0.35f * dir);
+                a.translationX(-v.getWidth() * 0.35f * dir);
                 break;
             case HostStyle.TRACK_SWING:
-                art.setPivotX(dir > 0 ? 0 : w); // hinge on the left (⏮: on the right)
-                out.rotationY(80 * dir);
+                v.setPivotX(dir > 0 ? 0 : v.getWidth()); // hinge on the left (⏮: on the right)
+                a.rotationY(80 * dir);
                 break;
             case HostStyle.TRACK_NONE:
                 break;
             default: // TRACK_FLIP_OVER: around the horizontal axis, top away first
-                out.rotationX(90 * dir);
+                a.rotationX(90 * dir);
                 break;
         }
-        out.withEndAction(() -> {
-            flipFirstHalf = false;
-            if (hasPendingArt) applyArt(pendingArt);
-            hasPendingArt = false;
-            pendingArt = null;
-            resetArtTransform();
-            if (kind == HostStyle.TRACK_NONE) {
-                fadeTextIn(0);
-                return;
-            }
-            art.setAlpha(0f);
-            switch (kind) {
-                case HostStyle.TRACK_FLIP_SIDEWAYS:
-                    art.setRotationY(90 * dir);
-                    break;
-                case HostStyle.TRACK_TUMBLE:
-                    art.setRotationX(-70 * dir);
-                    art.setRotationY(70 * dir);
-                    art.setScaleX(0.85f);
-                    art.setScaleY(0.85f);
-                    break;
-                case HostStyle.TRACK_ZOOM:
-                    art.setScaleX(1.12f);
-                    art.setScaleY(1.12f);
-                    break;
-                case HostStyle.TRACK_SLIDE:
-                    art.setTranslationX(art.getWidth() * 0.35f * dir);
-                    break;
-                case HostStyle.TRACK_SWING:
-                    art.setPivotX(dir > 0 ? art.getWidth() : 0); // comes in on the other hinge
-                    art.setRotationY(-80 * dir);
-                    break;
-                default:
-                    art.setRotationX(-90 * dir);
-                    break;
-            }
-            art.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
-                    .setDuration(FLIP_IN_MS)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                    .withEndAction(art::resetPivot).start();
-            fadeTextIn(0);
-        }).start();
+        a.start();
     }
 
-    private void resetArtTransform() {
-        art.setRotationX(0);
-        art.setRotationY(0);
-        art.setScaleX(1f);
-        art.setScaleY(1f);
-        art.setTranslationX(0);
-        art.setAlpha(1f);
-        art.resetPivot();
-    }
-
-    private void fadeTextIn(long delay) {
-        for (View v : new View[]{title, subtitle}) {
-            v.animate().alpha(1f).setStartDelay(delay).setDuration(FLIP_IN_MS)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    /** Start state of the arriving move: the mirror of the leaving one. */
+    private void prepareIn(View v) {
+        float dir = flipDir;
+        switch (flipKind) {
+            case HostStyle.TRACK_FLIP_SIDEWAYS:
+                v.setRotationY(90 * dir);
+                break;
+            case HostStyle.TRACK_TUMBLE:
+                v.setRotationX(-70 * dir);
+                v.setRotationY(70 * dir);
+                v.setScaleX(0.85f);
+                v.setScaleY(0.85f);
+                break;
+            case HostStyle.TRACK_ZOOM:
+                v.setScaleX(1.12f);
+                v.setScaleY(1.12f);
+                break;
+            case HostStyle.TRACK_SLIDE:
+                v.setTranslationX(v.getWidth() * 0.35f * dir);
+                break;
+            case HostStyle.TRACK_SWING:
+                v.setPivotX(dir > 0 ? v.getWidth() : 0); // comes in on the other hinge
+                v.setRotationY(-80 * dir);
+                break;
+            default:
+                v.setRotationX(-90 * dir);
+                break;
         }
     }
 
-    /** Ends a running flip at once (new change, or the card left the screen). */
+    /** A picture of a text view as it is now, drawn over the card where the view is. */
+    private void addGhost(TextView v) {
+        if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0 || v.length() == 0) return;
+        Bitmap bm = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+        v.draw(new Canvas(bm));
+        ImageView g = new ImageView(getContext());
+        g.setImageBitmap(bm);
+        g.setCameraDistance(10000 * density);
+        g.measure(exactly(v.getWidth()), exactly(v.getHeight()));
+        g.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
+        getOverlay().add(g);
+        ghosts.add(g);
+    }
+
+    private void removeGhosts() {
+        for (View g : ghosts) {
+            g.animate().cancel();
+            getOverlay().remove(g);
+        }
+        ghosts.clear();
+    }
+
+    private static void resetTransform(View v) {
+        v.setRotationX(0);
+        v.setRotationY(0);
+        v.setScaleX(1f);
+        v.setScaleY(1f);
+        v.setTranslationX(0);
+        v.setAlpha(1f);
+        v.resetPivot();
+    }
+
+    /** Ends a running animation at once (new change, or the card left the screen). */
     private void finishFlip() {
         removeCallbacks(flipTimeout);
-        art.animate().cancel();
-        resetArtTransform();
+        removeCallbacks(flipHalfway);
+        removeCallbacks(flipDone);
         boolean apply = hasPendingArt;
         Bitmap bm = pendingArt;
         flipWaiting = false;
         flipFirstHalf = false;
+        flipRunning = false;
         hasPendingArt = false;
         pendingArt = null;
         if (apply) applyArt(bm);
-        for (View v : new View[]{title, subtitle}) {
+        removeGhosts();
+        for (View v : new View[]{art, title, subtitle}) {
             v.animate().cancel();
-            v.setAlpha(1f);
+            resetTransform(v);
         }
     }
 
