@@ -66,8 +66,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   when the controls would not fit) with a soft shadow over its lower edge, then progress and the controls centred
   below. Otherwise the normal layout.
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
-  title + artist); when it changes on a visible card the cover flips over, fading away (260 ms to the edge), then the new cover turns back fading in (320 ms
-  ); waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
+  title + artist); when it changes on a visible card the cover flips over, fading away (260 ms to the edge),
+  then the new cover turns back fading in (320 ms; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
   text fades. It turns the other way within 3 s of the card's ⏮ (`noteSkipBack`).
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
