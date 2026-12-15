@@ -147,6 +147,12 @@
     <string name="style_white">White</string>
     <string name="style_black">Black</string>
     <string name="style_reset">Reset</string>
+    <string name="clock_format">Time</string>
+    <string name="clock_format_system">System</string>
+    <string name="clock_format_24">24 h</string>
+    <string name="clock_format_12">12 h</string>
+    <string name="clock_seconds">Seconds</string>
+    <string name="clock_date">Date</string>
     <string name="track_anim">Track change animation</string>
     <string-array name="track_anims">
         <item>Flip</item>

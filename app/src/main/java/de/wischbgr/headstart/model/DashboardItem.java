@@ -5,6 +5,10 @@ import android.content.ComponentName;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import de.wischbgr.headstart.plugin.WidgetStyle;
 
 /** One item placed on the dashboard grid, with its position and span in cells. */
@@ -64,6 +68,11 @@ public final class DashboardItem {
     public Integer textColor;
     /** Widgets only: hide the header line (icon + name). */
     public boolean hideHeader;
+    /**
+     * Widgets only: values of the widget's own settings (ConfigurableWidget), key → Boolean,
+     * String or Integer. Only the ones the user changed; the rest are at the widget's default.
+     */
+    public final Map<String, Object> settings = new LinkedHashMap<>();
 
     public DashboardItem(long id, int type, int x, int y, int w, int h,
                          String component, int widgetId, String builtin) {
@@ -129,6 +138,11 @@ public final class DashboardItem {
         if (cornerDp >= 0) o.put("cornerDp", cornerDp);
         if (textColor != null) o.put("textColor", textColor & 0xFFFFFFFFL);
         if (hideHeader) o.put("hideHeader", true);
+        if (!settings.isEmpty()) {
+            JSONObject so = new JSONObject();
+            for (Map.Entry<String, Object> e : settings.entrySet()) so.put(e.getKey(), e.getValue());
+            o.put("settings", so);
+        }
         if (actionKind != null) o.put("actionKind", actionKind);
         if (actionPackage != null) o.put("actionPackage", actionPackage);
         if (shortcutId != null) o.put("shortcutId", shortcutId);
@@ -154,6 +168,15 @@ public final class DashboardItem {
         item.cornerDp = o.optInt("cornerDp", -1);
         item.textColor = o.has("textColor") ? (int) o.optLong("textColor") : null;
         item.hideHeader = o.optBoolean("hideHeader", false);
+        JSONObject so = o.optJSONObject("settings");
+        if (so != null) {
+            for (Iterator<String> it = so.keys(); it.hasNext(); ) {
+                String k = it.next();
+                Object v = so.opt(k);
+                if (v instanceof Boolean || v instanceof String) item.settings.put(k, v);
+                else if (v instanceof Number) item.settings.put(k, ((Number) v).intValue());
+            }
+        }
         item.actionKind = o.has("actionKind") ? o.optString("actionKind") : null;
         item.actionPackage = o.has("actionPackage") ? o.optString("actionPackage") : null;
         item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;

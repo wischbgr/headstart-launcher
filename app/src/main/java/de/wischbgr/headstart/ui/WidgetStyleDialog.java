@@ -19,15 +19,21 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import de.wischbgr.headstart.R;
 import de.wischbgr.headstart.model.DashboardItem;
+import de.wischbgr.headstart.plugin.WidgetSetting;
 import de.wischbgr.headstart.settings.ColorPickerDialog;
 
 /**
- * Look of one dashboard widget, like the settings of Device Info's widgets: background (default
- * or a colour), transparency, corner radius and text colour. Every change is shown on the
+ * Menu of one dashboard widget: first the widget's own settings, if it has any (see
+ * ConfigurableWidget), then its look, like the settings of Device Info's widgets: background
+ * (default or a colour), transparency, corner radius and text colour. Every change is shown on the
  * dashboard right away; the dialog sits on the side away from the widget and doesn't dim it.
  * No title and no buttons (the screen is low): Back or a tap outside closes it.
  */
@@ -42,6 +48,9 @@ public final class WidgetStyleDialog {
     private final float defaultCorner;
     private final boolean hasText;
     private final boolean hasHeader;
+    private final List<WidgetSetting> settings;
+    /** Brings each settings control in line with the item. */
+    private final List<Runnable> settingSyncs = new ArrayList<>();
 
     private Chip bgDefault, bgColour, textWhite, textBlack, textColour, titleShown, titleHidden;
     private Slider transparency, corners;
@@ -64,6 +73,7 @@ public final class WidgetStyleDialog {
         this.defaultCorner = WidgetStyler.defaultCornerDp(target);
         this.hasText = WidgetStyler.hasText(target);
         this.hasHeader = WidgetStyler.hasHeader(target);
+        this.settings = WidgetStyler.settings(target);
     }
 
     private int dp(float v) {
@@ -74,6 +84,15 @@ public final class WidgetStyleDialog {
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(12), dp(16), dp(4));
+
+        for (WidgetSetting s : settings) settingRow(root, s);
+        if (!settings.isEmpty()) {
+            View divider = new View(activity);
+            divider.setBackgroundColor(0x33FFFFFF);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+            dlp.setMargins(0, dp(8), 0, dp(8));
+            root.addView(divider, dlp);
+        }
 
         ChipGroup bg = row(root, R.string.style_background, chipGroup());
         bgDefault = chip(bg, hasText ? R.string.style_default : R.string.style_none, v -> {
@@ -135,6 +154,7 @@ public final class WidgetStyleDialog {
         reset.setText(R.string.style_reset);
         reset.setOnClickListener(v -> {
             item.resetStyle();
+            item.settings.clear();
             changedStyle();
         });
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
@@ -183,15 +203,81 @@ public final class WidgetStyleDialog {
         }).show();
     }
 
+    /** Shows a change of the look or a setting on the dashboard right away. */
     private void changedStyle() {
         changed = true;
         WidgetStyler.apply(target, item);
         sync();
     }
 
+    /** A setting at its default is not saved, so a later change of the default reaches it. */
+    private void setSetting(WidgetSetting s, Object value) {
+        if (value.equals(s.defaultObject())) item.settings.remove(s.key);
+        else item.settings.put(s.key, value);
+        changedStyle();
+    }
+
+    private Object settingValue(WidgetSetting s) {
+        Object v = item.settings.get(s.key);
+        return s.accepts(v) ? v : s.defaultObject();
+    }
+
+    private void settingRow(LinearLayout root, WidgetSetting s) {
+        switch (s.type) {
+            case WidgetSetting.TYPE_ON_OFF: {
+                MaterialSwitch sw = new MaterialSwitch(activity);
+                LinearLayout wrap = new LinearLayout(activity); // keeps the switch at its own size
+                wrap.addView(sw, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+                row(root, s.label, wrap);
+                sw.setOnCheckedChangeListener((b, on) -> {
+                    if (!syncing) setSetting(s, on);
+                });
+                settingSyncs.add(() -> sw.setChecked((Boolean) settingValue(s)));
+                break;
+            }
+            case WidgetSetting.TYPE_CHOICE: {
+                ChipGroup g = row(root, s.label, chipGroup());
+                g.setSingleLine(false); // wraps if the names don't fit in one line
+                List<Chip> chips = new ArrayList<>();
+                for (int i = 0; i < s.values.length; i++) {
+                    String value = s.values[i];
+                    chips.add(chip(g, s.names[i], v -> setSetting(s, value)));
+                }
+                settingSyncs.add(() -> {
+                    Object cur = settingValue(s);
+                    for (int i = 0; i < chips.size(); i++) chips.get(i).setChecked(s.values[i].equals(cur));
+                });
+                break;
+            }
+            case WidgetSetting.TYPE_SLIDER: {
+                LinearLayout r = row(root, s.label, sliderRow());
+                Slider sl = (Slider) r.getChildAt(0);
+                TextView value = (TextView) r.getChildAt(1);
+                sl.setValueFrom(s.min);
+                sl.setValueTo(s.max);
+                sl.setStepSize(s.step);
+                sl.addOnChangeListener((x, v, fromUser) -> {
+                    if (fromUser && !syncing) setSetting(s, Math.round(v));
+                });
+                settingSyncs.add(() -> {
+                    int n = (Integer) settingValue(s);
+                    // The slider only takes values on its steps.
+                    int snapped = s.min + Math.round((n - s.min) / (float) s.step) * s.step;
+                    sl.setValue(Math.max(s.min, Math.min(s.max, snapped)));
+                    value.setText(n + s.unit);
+                });
+                break;
+            }
+            default:
+                break; // a type from a newer API: not shown
+        }
+    }
+
     /** Controls follow the item. */
     private void sync() {
         syncing = true;
+        for (Runnable r : settingSyncs) r.run();
         bgDefault.setChecked(item.bgColor == null);
         bgColour.setChecked(item.bgColor != null);
         bgColour.setChipIcon(swatch(item.bgColor != null ? item.bgColor | 0xFF000000 : null));
@@ -214,7 +300,7 @@ public final class WidgetStyleDialog {
             titleShown.setChecked(!item.hideHeader);
             titleHidden.setChecked(item.hideHeader);
         }
-        reset.setEnabled(!item.style().isDefault());
+        reset.setEnabled(!item.style().isDefault() || !item.settings.isEmpty());
         syncing = false;
     }
 
@@ -235,6 +321,10 @@ public final class WidgetStyleDialog {
     }
 
     private Chip chip(ChipGroup group, int text, View.OnClickListener click) {
+        return chip(group, activity.getText(text), click);
+    }
+
+    private Chip chip(ChipGroup group, CharSequence text, View.OnClickListener click) {
         Chip c = new Chip(activity);
         c.setText(text);
         c.setCheckable(true);
@@ -269,6 +359,10 @@ public final class WidgetStyleDialog {
 
     /** One line: a label of fixed width, then the control. */
     private <T extends View> T row(LinearLayout root, int label, T control) {
+        return row(root, activity.getText(label), control);
+    }
+
+    private <T extends View> T row(LinearLayout root, CharSequence label, T control) {
         LinearLayout row = new LinearLayout(activity);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(48));

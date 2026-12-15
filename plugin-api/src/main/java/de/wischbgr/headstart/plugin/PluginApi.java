@@ -7,8 +7,15 @@ package de.wischbgr.headstart.plugin;
  */
 public final class PluginApi {
 
-    /** Changes whenever this API changes incompatibly; plugins built for another version are ignored. */
-    public static final int VERSION = 3;
+    /**
+     * This API's version. A plugin returns the one it was built with: Headstart loads it if it lies
+     * between {@link #MIN_VERSION} and its own VERSION (an older Headstart ignores newer plugins).
+     * 4: {@link ConfigurableWidget} (widget settings).
+     */
+    public static final int VERSION = 4;
+
+    /** The oldest plugin API version this Headstart still loads (no incompatible change since). */
+    public static final int MIN_VERSION = 3;
 
     public static final String ACTION = "de.wischbgr.headstart.action.WIDGET_PLUGIN";
     public static final String META_ENTRY = "de.wischbgr.headstart.plugin.entry";

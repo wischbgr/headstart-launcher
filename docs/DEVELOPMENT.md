@@ -202,7 +202,7 @@ de.wischbgr.headstart
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
 
 plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle,
-             WidgetStyle, StyleableWidget
+             WidgetStyle, StyleableWidget, ConfigurableWidget, WidgetSetting, WidgetSettings
 ziqi/        de.wischbgr.headstart.ziqi: ZiqiPlugin, CarLink, CarKeys, CarServiceCard,
              Radio/Music/BtMusic/BtPhone/TpmsWidgetView, AudioStackView (separate APK)
 ```
@@ -223,10 +223,47 @@ like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.head
 - It depends on `plugin-api` with `compileOnly`: at runtime the API classes (and the card base view
   `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
 - **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
-  `apiVersion()` must equal `PluginApi.VERSION`.
+  `apiVersion()` returns the `PluginApi.VERSION` it was built with; Headstart loads plugins from
+  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings; 3 still loads).
 - Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
 - Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
   they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).
+
+#### Widget settings
+
+A widget view (built-in or plugin) that implements `ConfigurableWidget` gets its own settings in the widget menu
+(edit mode → label button), above the look settings. It declares them, and Headstart draws, saves and applies them:
+
+```java
+public class ClockWidgetView extends LinearLayout implements StyleableWidget, ConfigurableWidget {
+    @Override
+    public List<WidgetSetting> settings() {
+        return Arrays.asList(
+                WidgetSetting.choice("format", "Time", new String[]{"system", "24", "12"},
+                        new CharSequence[]{"System", "24 h", "12 h"}, "system"),
+                WidgetSetting.onOff("seconds", "Seconds", false),
+                WidgetSetting.slider("size", "Size", 50, 150, 10, 100, " %")); // not in the real clock
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        boolean seconds = values.isOn("seconds");
+        String format = values.choice("format");
+        int size = values.number("size");
+        // ... update the view
+    }
+}
+```
+
+- Types: `onOff` (switch), `choice` (chips, keep names short), `slider` (whole numbers, a unit after the value).
+- Values are saved **per placed widget** in `dashboard.json` (`"settings": {"seconds": true}`); only values that
+  differ from the default are saved. Keys are stored: keep them stable.
+- `applySettings` is called right after the view is created and after every change in the menu (live preview).
+  A saved value that no longer fits (removed option, out of range) reads as the default.
+- Reset in the menu resets both the look and the settings.
+- Use labels from the plugin's own resources (the view's context has them). Exceptions in `settings()` or
+  `applySettings()` are caught and logged; the widget then has no settings.
+- The built-in clock is the example: time format (System / 24 h / 12 h), seconds, date.
 
 Build and install the ZiQi plugin:
 

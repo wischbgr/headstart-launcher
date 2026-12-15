@@ -59,8 +59,10 @@ final class WidgetPlugins {
                         WidgetPlugins.class.getClassLoader());
                 Resources res = pm.getResourcesForApplication(appInfo);
                 WidgetPlugin plugin = (WidgetPlugin) cl.loadClass(entry).getDeclaredConstructor().newInstance();
-                if (plugin.apiVersion() != PluginApi.VERSION) {
-                    Log.w(TAG, pkg + ": plugin API " + plugin.apiVersion() + ", Headstart has " + PluginApi.VERSION);
+                int v = plugin.apiVersion();
+                if (v < PluginApi.MIN_VERSION || v > PluginApi.VERSION) {
+                    Log.w(TAG, pkg + ": plugin API " + v + ", Headstart loads " + PluginApi.MIN_VERSION
+                            + ".." + PluginApi.VERSION);
                     continue;
                 }
                 CharSequence source = appInfo.loadLabel(pm);

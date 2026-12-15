@@ -1,0 +1,107 @@
+package de.wischbgr.headstart.plugin;
+
+/**
+ * One setting of a widget, shown by Headstart in the widget's menu (edit mode → label button)
+ * above the look settings. Create with {@link #onOff}, {@link #choice} or {@link #slider};
+ * the values are saved per placed widget and handed to {@link ConfigurableWidget#applySettings}.
+ * Keys are saved in Headstart's dashboard: never change them after release.
+ */
+public final class WidgetSetting {
+
+    public static final int TYPE_ON_OFF = 0;
+    public static final int TYPE_CHOICE = 1;
+    public static final int TYPE_SLIDER = 2;
+
+    public final int type;
+    public final String key;
+    public final CharSequence label;
+
+    /** {@link #TYPE_ON_OFF}: the default. */
+    public final boolean defaultOn;
+
+    /** {@link #TYPE_CHOICE}: the saved values, their names (same order) and the default value. */
+    public final String[] values;
+    public final CharSequence[] names;
+    public final String defaultValue;
+
+    /** {@link #TYPE_SLIDER}: range, step and default, and the unit shown after the number (may be empty). */
+    public final int min, max, step, defaultNumber;
+    public final String unit;
+
+    private WidgetSetting(int type, String key, CharSequence label, boolean defaultOn,
+                          String[] values, CharSequence[] names, String defaultValue,
+                          int min, int max, int step, int defaultNumber, String unit) {
+        if (key == null || key.isEmpty()) throw new IllegalArgumentException("setting without key");
+        this.type = type;
+        this.key = key;
+        this.label = label;
+        this.defaultOn = defaultOn;
+        this.values = values;
+        this.names = names;
+        this.defaultValue = defaultValue;
+        this.min = min;
+        this.max = max;
+        this.step = step;
+        this.defaultNumber = defaultNumber;
+        this.unit = unit;
+    }
+
+    /** A switch. */
+    public static WidgetSetting onOff(String key, CharSequence label, boolean defaultOn) {
+        return new WidgetSetting(TYPE_ON_OFF, key, label, defaultOn, null, null, null, 0, 0, 0, 0, null);
+    }
+
+    /**
+     * One of a few options, shown as chips side by side (keep the names short).
+     *
+     * @param values       what is saved and handed to the widget
+     * @param names        what the user sees, same order as values
+     * @param defaultValue one of values
+     */
+    public static WidgetSetting choice(String key, CharSequence label, String[] values, CharSequence[] names,
+                                       String defaultValue) {
+        if (values.length == 0 || values.length != names.length) {
+            throw new IllegalArgumentException(key + ": values and names must match");
+        }
+        return new WidgetSetting(TYPE_CHOICE, key, label, false, values.clone(), names.clone(), defaultValue,
+                0, 0, 0, 0, null);
+    }
+
+    /** A whole number from min to max in steps of step, shown with unit after it (e.g. "%", " s"). */
+    public static WidgetSetting slider(String key, CharSequence label, int min, int max, int step,
+                                       int defaultNumber, String unit) {
+        if (max <= min || step <= 0) throw new IllegalArgumentException(key + ": bad range");
+        return new WidgetSetting(TYPE_SLIDER, key, label, false, null, null, null, min, max, step, defaultNumber,
+                unit != null ? unit : "");
+    }
+
+    /** Whether a saved value is valid for this setting (wrong type, unknown option or out of range: no). */
+    public boolean accepts(Object value) {
+        switch (type) {
+            case TYPE_ON_OFF:
+                return value instanceof Boolean;
+            case TYPE_CHOICE:
+                if (!(value instanceof String)) return false;
+                for (String v : values) if (v.equals(value)) return true;
+                return false;
+            case TYPE_SLIDER:
+                if (!(value instanceof Number)) return false;
+                int n = ((Number) value).intValue();
+                return n >= min && n <= max;
+            default:
+                return false;
+        }
+    }
+
+    /** The default as a value of this setting's type (Boolean, String or Integer). */
+    public Object defaultObject() {
+        switch (type) {
+            case TYPE_ON_OFF:
+                return defaultOn;
+            case TYPE_CHOICE:
+                return defaultValue;
+            default:
+                return defaultNumber;
+        }
+    }
+}
