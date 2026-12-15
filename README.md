@@ -60,9 +60,11 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
   Cover art sits left of the text: as tall as the text area, at most 40 % of its width, left out below 40 dp.
   Cards may allow the **hero** layout (`setHeroArt(true)`; the Media apps card does): with a cover on a card at
-  least ¾ as high as wide and ≥ 200 dp, the cover spans the top (62 % of the height), its lower half fading to
-  transparent into the panel style; the header sits in a dark pill on it, title (one line) and subtitle with a
-  soft shadow over its lower edge, then progress and the controls centred below. Otherwise the normal layout.
+  least ¾ as high as wide and ≥ 200 dp, the cover spans the top (62 % of the height), cropped from the top (only
+  its bottom is cut) and its lower half fading to transparent into the panel style; the header sits in a dark pill
+  on it, title and subtitle (same sizes as the normal layout: title up to 40 dp, two lines if needed; smaller only
+  when the controls would not fit) with a soft shadow over its lower edge, then progress and the controls centred
+  below. Otherwise the normal layout.
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
     `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.

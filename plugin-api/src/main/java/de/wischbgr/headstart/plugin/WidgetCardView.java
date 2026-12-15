@@ -480,18 +480,26 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         float pad = clamp(w * 0.045f, 8 * density, 24 * density);
         int tw = (int) (w - 2 * pad);
         int hh = (int) Math.min(w, h * 0.62f);
-        float titlePx = clamp(h * 0.07f, 14 * density, 34 * density);
-        float subPx = clamp(titlePx * 0.56f, 11 * density, 20 * density);
         float progH = showProgress ? 4 * density : 0;
+        float gap = 4 * density;
+        float minControls = n > 0 ? 40 * density : 0;
+
         if (use) {
-            // Room for the controls below the text?
-            float textBottom = hh * 0.72f + titlePx * 1.25f + (subtitle.length() > 0 ? subPx * 1.4f : 0)
-                    + (showProgress ? 12 * density + progH : 0);
-            use = n == 0 || h - pad - textBottom - 8 * density >= 26 * density;
+            // Same text sizes as the normal layout (title up to 40 dp, header and subtitle from it);
+            // the title steps down only when the controls would not fit below the text.
+            use = false;
+            headerShown = !style.hideHeader;
+            for (float titlePx = 40 * density; titlePx >= 14 * density; titlePx -= 2 * density) {
+                layoutHeroText(w, tw, pad, hh, titlePx, gap, progH);
+                if (h - pad - (heroTextBottom + 8 * density) >= minControls) {
+                    use = true;
+                    break;
+                }
+            }
         }
         if (use != hero) {
             hero = use;
-            art.setFade(use);
+            art.setHero(use);
             art.invalidateOutline();
             int shadow = use ? 0x99000000 : 0;
             float sr = use ? 4 * density : 0;
@@ -504,51 +512,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
         heroH = hh;
         art.measure(exactly(w), exactly(hh));
-        textL = (int) pad;
-        textR = (int) (w - pad);
-
-        // Header in a pill on the cover.
-        headerShown = !style.hideHeader;
-        float headerPx = clamp(h * 0.034f, 11 * density, 16 * density);
-        setPx(caption, headerPx);
-        int iconS = (int) (headerPx * 1.15f);
-        float padX = headerPx * 0.75f, padY = headerPx * 0.4f;
-        measurePaint.set(caption.getPaint());
-        int capW = (int) Math.min(measurePaint.measureText(caption.getText(), 0, caption.length()) + 2,
-                tw * 0.7f - iconS - 2 * padX);
-        headerIcon.measure(exactly(headerShown ? iconS : 0), exactly(headerShown ? iconS : 0));
-        caption.measure(exactly(headerShown ? capW : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int rowH = Math.max(iconS, caption.getMeasuredHeight());
-        headerTop = (int) (pad + padY);
-        pillL = (int) (pad - padX * 0.5f);
-        pillT = (int) pad;
-        pillR = (int) (pad + iconS + 5 * density + capW + padX * 0.5f);
-        pillB = (int) (headerTop + rowH + padY);
-        headerPill.measure(exactly(headerShown ? pillR - pillL : 0), exactly(headerShown ? pillB - pillT : 0));
-
-        // Title (one line) and subtitle over the cover's lower edge.
-        if (title.getMaxLines() != 1) title.setMaxLines(1);
-        setPx(title, fit(title, titlePx, tw, 0.6f, 12 * density));
-        setPx(subtitle, fit(subtitle, subPx, tw, 0.7f, 10 * density));
-        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        subShown = subtitle.length() > 0;
-        subtitle.measure(exactly(subShown ? tw : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        titleTop = (int) Math.max(hh * 0.72f, headerShown ? pillB + 6 * density : pad);
-        float y = titleTop + title.getMeasuredHeight();
-        if (subShown) {
-            subTop = (int) (y + 2 * density);
-            y = subTop + subtitle.getMeasuredHeight();
-        }
-        if (showProgress) {
-            y += 12 * density;
-            progressRect.set(textL, y, textR, y + progH);
-            y += progH;
-        } else {
-            progressRect.setEmpty();
-        }
 
         // Controls centred in what is left.
-        float top = y + 8 * density, bottom = h - pad;
+        float top = heroTextBottom + 8 * density, bottom = h - pad;
         if (n > 0) {
             btnSize = (int) clamp((bottom - top) * 0.8f, 26 * density, 64 * density);
             btnSize = (int) Math.min(btnSize, tw / (n * 1.3f));
@@ -563,6 +529,64 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             b.measure(exactly(s), exactly(s));
         }
         return true;
+    }
+
+    /** Bottom of the text block (and progress bar) of the last layoutHeroText. */
+    private float heroTextBottom;
+
+    /**
+     * Header pill, title (one or two lines) and subtitle for a title size: the block sits over the
+     * cover's lower edge, mostly on its faded part, below the header pill.
+     */
+    private void layoutHeroText(int w, int tw, float pad, int hh, float titlePx, float gap, float progH) {
+        textL = (int) pad;
+        textR = (int) (w - pad);
+        float headerPx = Math.max(Math.min(titlePx * 0.48f, 15 * density), 10 * density);
+        float subPx = Math.max(Math.min(titlePx * 0.62f, 22 * density), 10 * density);
+
+        // Header in a pill on the cover.
+        setPx(caption, headerPx);
+        int iconS = (int) (headerPx * 1.15f);
+        float padX = headerPx * 0.75f, padY = headerPx * 0.4f;
+        measurePaint.set(caption.getPaint());
+        int capW = (int) Math.max(0, Math.min(measurePaint.measureText(caption.getText(), 0, caption.length()) + 2,
+                tw * 0.7f - iconS - 2 * padX));
+        headerIcon.measure(exactly(headerShown ? iconS : 0), exactly(headerShown ? iconS : 0));
+        caption.measure(exactly(headerShown ? capW : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int rowH = Math.max(iconS, caption.getMeasuredHeight());
+        headerTop = (int) (pad + padY);
+        pillL = (int) (pad - padX * 0.5f);
+        pillT = (int) pad;
+        pillR = (int) (pad + iconS + 5 * density + capW + padX * 0.5f);
+        pillB = (int) (headerTop + rowH + padY);
+        headerPill.measure(exactly(headerShown ? pillR - pillL : 0), exactly(headerShown ? pillB - pillT : 0));
+
+        // Title and subtitle, sized like the normal layout.
+        subPx = fit(subtitle, subPx, tw, 0.6f, 10 * density);
+        setPx(subtitle, subPx);
+        subShown = subtitle.length() > 0;
+        subtitle.measure(exactly(subShown ? tw : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        float px = fitTitle(titlePx, tw, titlePx * 2.6f);
+        setPx(title, px);
+        if (title.getMaxLines() != titleLines) title.setMaxLines(titleLines);
+        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+
+        float block = title.getMeasuredHeight() + (subShown ? gap + subtitle.getMeasuredHeight() : 0);
+        float minTop = headerShown ? pillB + 6 * density : pad;
+        titleTop = (int) Math.max(Math.max(hh - block * 0.8f, hh * 0.45f), minTop);
+        float y = titleTop + title.getMeasuredHeight();
+        if (subShown) {
+            subTop = (int) (y + gap);
+            y = subTop + subtitle.getMeasuredHeight();
+        }
+        if (showProgress) {
+            y += 3 * gap;
+            progressRect.set(textL, y, textR, y + progH);
+            y += progH;
+        } else {
+            progressRect.setEmpty();
+        }
+        heroTextBottom = y;
     }
 
     private void layoutHero() {
@@ -594,10 +618,15 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
     }
 
-    /** Cover art whose lower half can fade out to transparent (own layer, alpha mask). */
+    /**
+     * Cover art. In the hero layout its lower half fades out to transparent (own layer, alpha
+     * mask) and it is cropped from the top: it fills the width and loses only its bottom, which
+     * fades anyway, instead of losing top and bottom equally (CENTER_CROP).
+     */
     private static final class FadingImageView extends ImageView {
         private final Paint mask = new Paint();
-        private boolean fade;
+        private final android.graphics.Matrix matrix = new android.graphics.Matrix();
+        private boolean hero;
         private int maskH = -1;
 
         FadingImageView(Context context) {
@@ -605,17 +634,42 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
         }
 
-        void setFade(boolean on) {
-            if (fade == on) return;
-            fade = on;
+        void setHero(boolean on) {
+            if (hero == on) return;
+            hero = on;
             setLayerType(on ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
+            setScaleType(on ? ScaleType.MATRIX : ScaleType.CENTER_CROP);
+            updateMatrix();
             invalidate();
+        }
+
+        @Override
+        public void setImageBitmap(Bitmap bm) {
+            super.setImageBitmap(bm);
+            updateMatrix();
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            updateMatrix();
+        }
+
+        /** Fill the view, centred across, anchored at the top. */
+        private void updateMatrix() {
+            if (!hero || getDrawable() == null || getWidth() == 0) return;
+            int dw = getDrawable().getIntrinsicWidth(), dh = getDrawable().getIntrinsicHeight();
+            if (dw <= 0 || dh <= 0) return;
+            float sc = Math.max(getWidth() / (float) dw, getHeight() / (float) dh);
+            matrix.setScale(sc, sc);
+            matrix.postTranslate((getWidth() - dw * sc) / 2f, 0);
+            setImageMatrix(matrix);
         }
 
         @Override
         public void draw(Canvas c) {
             super.draw(c);
-            if (!fade) return;
+            if (!hero) return;
             int h = getHeight();
             if (h != maskH) {
                 maskH = h;
