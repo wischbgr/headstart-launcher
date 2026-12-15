@@ -97,6 +97,10 @@
     <string name="section_debug">Debug</string>
     <string name="show_fps">Show FPS / jank overlay</string>
     <string name="version">Version</string>
+    <string name="section_about">About</string>
+    <string name="about_source">Source code on GitHub</string>
+    <string name="about_source_summary">github.com/wischbgr/headstart-launcher · MIT license</string>
+    <string name="about_no_browser">No browser installed. The project is at %1$s</string>
 
     <string name="color_hue">Hue</string>
     <string name="color_saturation">Saturation</string>

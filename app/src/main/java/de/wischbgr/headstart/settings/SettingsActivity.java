@@ -106,7 +106,10 @@ public class SettingsActivity extends AppCompatActivity {
 
         section(R.string.section_debug);
         switchRow(R.string.show_fps, prefs::isShowFps, prefs::setShowFps);
+
+        section(R.string.section_about);
         row(R.string.version, () -> BuildConfig.VERSION_NAME, null);
+        row(R.string.about_source, () -> getString(R.string.about_source_summary), v -> openSourcePage());
     }
 
     @Override
@@ -252,6 +255,17 @@ public class SettingsActivity extends AppCompatActivity {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    private static final String SOURCE_URL = "https://github.com/wischbgr/headstart-launcher";
+
+    /** The project page in the browser; without one, the address in a toast. */
+    private void openSourcePage() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(SOURCE_URL)));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, getString(R.string.about_no_browser, SOURCE_URL), Toast.LENGTH_LONG).show();
+        }
     }
 
     private String autoText(int v) {
