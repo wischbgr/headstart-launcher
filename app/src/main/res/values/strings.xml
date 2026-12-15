@@ -142,14 +142,14 @@
     <string name="style_white">White</string>
     <string name="style_black">Black</string>
     <string name="style_reset">Reset</string>
-    <string name="track_anim">Cover animation on track change</string>
+    <string name="track_anim">Track change animation</string>
     <string-array name="track_anims">
-        <item>Flip over (top to bottom)</item>
-        <item>Flip sideways</item>
-        <item>Tumble (both axes)</item>
+        <item>Flip</item>
+        <item>Turn</item>
+        <item>Tumble</item>
         <item>Zoom</item>
         <item>Slide</item>
-        <item>Swing like a door</item>
+        <item>Door</item>
         <item>None</item>
     </string-array>
     <string name="style_title">Title</string>

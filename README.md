@@ -68,9 +68,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
   title + artist); when it changes on a visible card the cover leaves while fading away (260 ms), then the
   new cover comes in the opposite way while fading in (320 ms). How it moves is chosen in Settings → Dashboard
-  (`HostStyle.trackAnimation()`): flip over the horizontal axis (default), flip sideways, tumble (both axes,
-  shrinking), zoom (shrinks out, new one settles from slightly larger), slide, swing like a door on a side hinge,
-  or none (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
+  (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
+  shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
+  or None (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
   text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
   the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
   app), else forwards; a second change within 1.2 s (metadata arriving in pieces) keeps the first one's direction.
