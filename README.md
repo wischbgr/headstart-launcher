@@ -77,6 +77,21 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   Tyre pressure cyan (red on a warning). The GPS icon and "GPS" show the state: red = no satellites or GPS off,
   orange = no fix, yellow = fix worse than ±10 m, green = good fix.
 
+- **Driving widgets** (built in, Android location, no head unit service needed): **Speed** (km/h in a
+  240° arc gauge, 0–200), **Altitude** (metres above sea level from the NMEA GGA sentence, else the GPS
+  ellipsoid height; ± vertical accuracy below), **Heading** (compass rose that turns so the marker on top shows
+  the direction of travel; wide widgets add "NE" + degrees next to it; needs ≥ 3 km/h, standing keeps the last
+  heading) and **Trip** (distance and start time). Values glide instead of jumping: each new fix starts a linear
+  animation from the value on screen, lasting 1.15 × the measured time between fixes, so the motion never stops
+  between fixes (`SmoothValue`; angles take the short way through 0°). The views redraw each frame only while a
+  value moves. All four share one GPS subscription (`LocationHub`), running while one of them is on screen.
+  - **Trip** counts only fixes with ≤ 25 m accuracy while moving (≥ 3.6 km/h), and skips gaps over 10 s and
+    jumps the speed can't explain, so GPS jitter while parked and time with another app in front don't add up.
+    It counts only while Headstart gets fixes (another app in front: no). Tap starts a new trip; one also starts
+    by itself after 120 min without moving. Saved in the `trip` preferences.
+  - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
+    permission first if missing.
+
   Like the stock cards, prev/play/next only control their app while it is the audio source; otherwise the first
   press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
   from the card also switches the source.
@@ -131,7 +146,9 @@ de.wischbgr.headstart
 ├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
-│              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs)
+│              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs),
+│              LocationHub, SmoothValue, TripCounter, DriveWidgetView (base) +
+│              Speed/Altitude/Compass/TripWidgetView
 └── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
 
 plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle,

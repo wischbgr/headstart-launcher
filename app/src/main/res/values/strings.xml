@@ -119,6 +119,14 @@
     <string name="car_gps_off">GPS is off</string>
     <string name="car_gps_no_fix">No fix</string>
     <string name="car_gps_sats">%1$d/%2$d satellites</string>
+    <string name="builtin_speed">Speed</string>
+    <string name="builtin_altitude">Altitude</string>
+    <string name="builtin_compass">Heading</string>
+    <string name="builtin_trip">Trip</string>
+    <string name="drive_tap_to_allow">Tap to allow location</string>
+    <string name="drive_standing">Standing</string>
+    <string name="trip_since">since %1$s</string>
+    <string name="trip_reset_done">New trip started</string>
     <string name="style_background">Background</string>
     <string name="style_default">Default</string>
     <string name="style_none">None</string>

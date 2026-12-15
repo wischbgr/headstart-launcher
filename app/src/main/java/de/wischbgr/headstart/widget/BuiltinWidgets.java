@@ -19,7 +19,11 @@ public final class BuiltinWidgets {
     private static final List<BuiltinWidget> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
             new Simple("clock", R.string.builtin_clock, 300, 130, ClockWidgetView::new),
             // "zq_" for history: it started out as one of the ZiQi cards.
-            new Simple("zq_gps", R.string.builtin_gps, 240, 110, GpsWidgetView::new)
+            new Simple("zq_gps", R.string.builtin_gps, 240, 110, GpsWidgetView::new),
+            new Simple("speed", R.string.builtin_speed, 180, 160, SpeedWidgetView::new),
+            new Simple("altitude", R.string.builtin_altitude, 180, 110, AltitudeWidgetView::new),
+            new Simple("compass", R.string.builtin_compass, 240, 130, CompassWidgetView::new),
+            new Simple("trip", R.string.builtin_trip, 180, 110, TripWidgetView::new)
     ));
 
     /** Widgets of the installed plugins; null until loaded (main thread only). */
