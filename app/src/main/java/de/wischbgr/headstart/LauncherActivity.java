@@ -785,6 +785,11 @@ public class LauncherActivity extends AppCompatActivity
         List<AppEntry> visible = new ArrayList<>();
         List<AppEntry> hiddenApps = hiddenApps(visible);
         adapter.setData(visible, !hiddenApps.isEmpty(), cols, rows);
+        // Keep every page attached. With only the neighbours kept, the dashboard was detached on the
+        // second drawer page and re-attached when a scroll began there: all its widgets set up again
+        // (car service, GPS, media sessions) right at the start of the swipe, which stalled it.
+        int keep = Math.max(1, adapter.getItemCount() - 1);
+        if (pager.getOffscreenPageLimit() != keep) pager.setOffscreenPageLimit(keep);
         indicator.setPageCount(adapter.getItemCount());
         if (hiddenDialog != null) {
             if (hiddenApps.isEmpty()) {
