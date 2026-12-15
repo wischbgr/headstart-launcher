@@ -1,234 +1,77 @@
 # Headstart Launcher
 
-A minimal home screen for Android head units (target: ZQ9109, Android 10, 1600×600 @ 240 dpi, ~80 Hz panel).
-Draft version.
+**A fast, minimal home screen for Android car head units.**
+Built for wide 1600×600 screens: big touch targets, live driving data and one media card for every audio source.
 
-## Build
+![Headstart on a ZQ9109 head unit](docs/images/dashboard.png)
+
+## Highlights
+
+### 🧩 A dashboard you lay out yourself
+Put apps, app actions, Android widgets and Headstart's own widgets anywhere on a free grid.
+Drag to move, pull an edge to resize, layer them, and give every widget its own background,
+transparency, corners and text colour.
+
+![Edit mode with the widget look dialog](docs/images/edit.png)
+
+### 🎵 One card for all your music
+The **Audio** card stacks Radio, USB music, Bluetooth music and any media app (Spotify, YouTube Music,
+podcasts…). It switches to whatever starts playing.
+
+<img src="docs/images/media-card.png" alt="Media card with cover art" width="300" align="right">
+
+- Cover art across the top of tall cards, fading into the panel
+- Animated track changes: choose **Flip, Turn, Tumble, Zoom, Slide** or **Door**, with parallax between cover and text
+- Prev / play / next control the head unit's audio source correctly; ▶ takes over from the radio
+
+<br clear="right">
+
+### 🚗 Driving widgets that glide
+**Speed**, **Altitude**, **Heading** and **Trip** from the GPS. The values glide smoothly between fixes
+instead of jumping once a second. The trip counter ignores GPS jitter while parked and restarts by itself
+after a long stop.
+
+<img src="docs/images/driving.gif" alt="Speed and heading gliding between GPS fixes" width="296">
+
+There is also a **Mobile data** signal card, a **GPS** status card and a big **Clock**.
+
+### 🗂️ App drawer with large tiles
+Swipe left for your apps: alphabetical pages of large tiles that are easy to hit while driving.
+Hide apps you never use; they go into a folder at the end.
+
+![App drawer](docs/images/drawer.png)
+
+### 📻 Head unit integration (ZiQi plugin)
+On ZQ9109-style units, an optional plugin adds cards that talk to the unit's car service:
+**Radio**, **USB music**, **Bluetooth music** and **phone**, and **tyre pressure**. It is offered only where that
+service exists.
+
+### And also
+- Background: solid colour, your own image (with cropping), or the system wallpaper, including **live wallpapers**
+- Apps can pin shortcuts and widgets to it (Chrome *Add to Home screen*, Maps routes…)
+- Smooth at 80–120 Hz, with an optional FPS overlay
+- No internet permission: it doesn't need one
+
+## Install
+
+Requirements: Android 10 or newer. It is designed for landscape head units around 1600×600, but runs on any device.
 
 ```sh
-JAVA_HOME=/snap/android-studio/current/jbr ./gradlew assembleDebug
+./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r ziqi/build/outputs/apk/debug/ziqi-debug.apk   # optional: head unit cards
 adb shell cmd package set-home-activity de.wischbgr.headstart/.LauncherActivity
 ```
 
-Or open the folder in Android Studio.
+Or open the folder in Android Studio. For the media card, allow Headstart *Notification access* when it asks.
+Android needs this for media playback info.
 
-## Emulator (matches the head unit)
+## For developers
 
-An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/create_avd.sh`.
+Widgets can come from separate plugin APKs; the ZiQi cards are one. See
+**[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** for the full feature reference, design decisions, code layout
+and how to write a widget plugin.
 
-## Features
+## License
 
-- **Dashboard** (page 0): a free grid, 48×18 cells by default (changeable in settings). It holds app shortcuts,
-  Android AppWidgets and built-in widgets.
-- **App drawer**: swipe left. Apps are sorted alphabetically, as many grid pages as needed.
-  Each app is a rounded panel with the icon on the left and the name next to it (one line, shrinks 18→13 sp
-  before cutting off). Panel style: dark / light translucent or tinted by the icon's colour (Settings).
-  Columns/rows are automatic (4×3 on the unit) or set in settings. Long-press an app → *App info* / *Uninstall*.
-  If apps are hidden, a **Hidden Apps** folder (folder symbol, badge with the count) follows the last app. It opens a
-  nearly full screen dialog with a scrolling grid of the hidden apps in the same panels; tap launches,
-  long-press → *App info* / *Uninstall*, Back or a tap outside closes it.
-- **Edit mode** (pencil, top right; the only button on the dashboard): add app / add widget; tap to select, drag to move,
-  drag an edge or corner to resize, tap the red × to remove. Overlapping placements are rejected
-  (red preview, the item jumps back) unless the **overlap toggle** (layers icon, blue while on; saved) allows them,
-  e.g. to hide a widget's own padding under its neighbour. **Bring to front / Send to back** set the stacking
-  order of the selected item (saved as the item order in `dashboard.json`; it also decides which item gets a tap).
-  New items go to the first free spot, or to the top-left corner (overlapping) if there is none.
-  **Add app action** (⚡ in the edit toolbar): pick an app, then one of its actions. These are launcher
-  shortcuts (pinned while on the dashboard), "create shortcut" activities, or any exported activity we may start
-  (also from packages without a launcher icon). There is a filter field. The tile shows the action icon with an app badge;
-  icons are saved once to `files/actions/<id>.png`.
-  The label button in the edit toolbar (enabled while an app shortcut is selected) sets that shortcut's
-  label to Default (follow the global setting) / Show / Hide, plus an optional custom label for that shortcut only.
-  For actions it also has "Show small app icon" (the app badge on the action icon).
-  With a **widget** selected, the same button opens its **look** (like Device Info's widget settings):
-  background Default/None or a colour, transparency, corner radius and (Headstart's own widgets) text colour
-  White / Black / a colour, plus Reset. Changes show on the dashboard right away (the dialog sits beside the
-  widget, no dimming) and are saved per item (`bgColor`, `bgAlpha`, `cornerDp`, `textColor`). Headstart's
-  widgets draw it themselves (`StyleableWidget`); other apps' widgets get a panel behind them and are clipped
-  to its corners once a corner radius is set.
-- **Add to home screen from apps** (Android 8+, only while Headstart is the default home app): apps that pin a
-  shortcut (e.g. Chrome "Add to Home screen", Maps routes) or a widget (`requestPinAppWidget`) get it placed at the
-  first free spot; the launcher switches to edit mode with the new tile selected so it can be moved right away.
-  `PinRequestActivity` receives the request in its own task (the system starts it with CLEAR_TASK) and forwards it.
-  Debug builds have `.debug.PinTestActivity` (`am start -n de.wischbgr.headstart/.debug.PinTestActivity --es what
-  shortcut|widget`).
-- **Head unit widgets**, replacing the stock ZQ launcher's cards. GPS is built in; the ZiQi cards (Radio, Music,
-  BT music, BT phone, Tyre pressure) come from the separate **ZiQi plugin APK** (`ziqi/`, see *Widget plugins*),
-  installed on demand and offered only where the ZiQi carService exists. Each card is a rounded panel in the drawer panel style
-  and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
-  subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
-  Cover art sits left of the text: as tall as the text area, at most 40 % of its width, left out below 40 dp.
-  Cards may allow the **hero** layout (`setHeroArt(true)`; Media apps, Music and Bluetooth music do): with a cover on a card at
-  least ¾ as high as wide and ≥ 200 dp, the cover spans the top (62 % of the height), cropped from the top (only
-  its bottom is cut) and its lower half fading to transparent into the panel style; the header sits in a dark pill
-  on it, title and subtitle (same sizes as the normal layout: title up to 40 dp, two lines if needed; smaller only
-  when the controls would not fit) in a slot of fixed height (two title lines + a subtitle line, texts at its
-  bottom), so progress and controls stay put whatever the track, with a soft shadow over its lower edge, then progress and the controls centred
-  below. Otherwise the normal layout.
-  **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
-  title + artist); when it changes on a visible card the cover and the texts leave while fading away (260 ms;
-  the old texts as pictures in the card's overlay), then the new ones come in the opposite way while fading in
-  (320 ms). Parallax: the cover leads and moves the most, the title follows 45 ms later moving 70 %, the subtitle
-  another 45 ms later moving 45 %. How it moves is chosen in Settings → Dashboard
-  (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
-  shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
-  or None (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
-  text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
-  the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
-  app), else forwards; a second change within 1.2 s (metadata arriving in pieces) keeps the first one's direction.
-  Each decision is logged (`adb logcat -s HeadstartCard`).
-  Tapping the card outside the buttons opens the app.
-  - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
-    `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.
-  - **Music** (USB/SD player): title, artist · album, track n/total, progress, cover art (from the player's
-    image provider). Controls go to the player by the `android.car.action.MEDIA_CMD` broadcast.
-  - **Bluetooth music**: AVRCP title/artist, phone name, cover (the BT service saves the phone's AVRCP cover
-    to a file and reports its path in `state.bt.album_art`); A2DP prev / play-pause / next.
-  - **Bluetooth phone**: connected phone, call state.
-  - **GPS**: speed, satellites used/in view, heading, accuracy (Android location). Tap opens GPS Test
-    (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
-  - **Audio** (super widget): the Radio, Music, Bluetooth music and Media apps cards stacked; swipe up/down to
-    switch (wraps around, dots on the right edge). It follows the audio source: when the head unit's source
-    changes, or a media app starts playing, it moves to that card; a swipe shows another one until the source
-    changes again. Its look applies to all four cards.
-  - **Media apps** (4th card of Audio): the media session of whichever app plays (Spotify, YouTube Music,
-    podcasts, …; the head unit's own players and Bluetooth are left out): app name (Spotify green, YouTube Music
-    red), title, artist · album, cover, progress, prev / play-pause / next. A playing app wins, else the last one.
-    Needs notification access for Headstart (`.media.MediaListenerService`, which does nothing itself; plugin
-    code finds it via `HostMedia.listener()`): until then the card says so and a tap opens Android's
-    Notification access page. ▶ first ends the Radio, Music or BT music source (exit_app), then plays after
-    400 ms. The cover comes as a bitmap in the session, else from a content/file URI in it (no web URLs: no
-    internet permission).
-    Tap opens the app (its session activity). With no session ▶ opens the last used media app.
-  - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
-    `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
-
-  Header icons are coloured: Radio orange, Music purple, Bluetooth blue (the phone turns green during a call),
-  Tyre pressure cyan (red on a warning). The GPS icon and "GPS" show the state: red = no satellites or GPS off,
-  orange = no fix, yellow = fix worse than ±10 m, green = good fix.
-
-- **Driving widgets** (built in, Android location, no head unit service needed): **Speed** (km/h in a
-  240° arc gauge, 0–200), **Altitude** (metres above sea level from the NMEA GGA sentence, else the GPS
-  ellipsoid height; ± vertical accuracy below), **Heading** (compass rose that turns so the marker on top shows
-  the direction of travel; wide widgets add "NE" + degrees next to it; needs ≥ 3 km/h, standing keeps the last
-  heading) and **Trip** (distance and start time). Values glide instead of jumping: each new fix starts a linear
-  animation from the value on screen, lasting 1.15 × the measured time between fixes, so the motion never stops
-  between fixes (`SmoothValue`; angles take the short way through 0°). The views redraw each frame only while a
-  value moves. All four share one GPS subscription (`LocationHub`), running while one of them is on screen.
-  - **Trip** counts only fixes with ≤ 25 m accuracy while moving (≥ 3.6 km/h), and skips gaps over 10 s and
-    jumps the speed can't explain, so GPS jitter while parked and time with another app in front don't add up.
-    It counts only while Headstart gets fixes (another app in front: no). Tap starts a new trip; one also starts
-    by itself after 120 min without moving. Saved in the `trip` preferences.
-  - Every widget with a header (these four, GPS, the ZiQi cards) can hide it: edit mode → label button →
-    Title: Shown / Hidden (saved per widget as `hideHeader`; the body then uses the space). Tyre pressure still
-    shows a warning in its header.
-  - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
-    permission first if missing.
-
-- **Mobile data** (built in, offered where the device has telephony, no permission needed): reception of the
-  unit's own modem: four signal bars, generation (5G / 4G+ / 4G / 3G / 2G; dimmed while there is no mobile data
-  connection), operator and signal power (LTE: RSRP in dBm). Bars and dBm glide to new values. Instead it says
-  No SIM, SIM locked, Airplane mode or No service. Tap opens the mobile network settings.
-
-  Like the stock cards, prev/play/next only control their app while it is the audio source; otherwise the first
-  press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
-  from the card also switches the source.
-- **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
-  hidden apps, background (solid colour, image with a crop dialog, or **System wallpaper (also live)**),
-  FPS/jank overlay. "System wallpaper" makes the launcher window see-through over Android's wallpaper and opens
-  Android's wallpaper chooser (incl. the live wallpaper picker). Page swipes set the wallpaper offsets (parallax),
-  taps on empty dashboard space are sent to the wallpaper (`COMMAND_TAP`). Switching into or out of this mode
-  recreates the activity: the window surface is only see-through if it is created that way.
-  **Head unit** (only shown if `persist.vendor.heavy.loading.support` can be read, i.e. on the ZQ9109's
-  MediaTek firmware): a switch for MediaTek's background-app blocker. With it on (firmware default) the
-  firmware force-stops a non-system app whose process ended in the background and won't start its services
-  until one of its activities is opened, which keeps sideloaded live wallpapers from starting. Tapping the row
-  flips it with Headstart's own root if allowed (APatch → Superuser; `su -c setprop …` on a background thread,
-  checked by reading the property back) and offers to reboot. Without root (su missing or denied) it copies the
-  command (`su -c 'setprop persist.vendor.heavy.loading.support 0|1'`), opens Termux to paste it in and shows
-  a toast. su is only ever called on that tap. The firmware only reads the property at boot, so the row notes
-  a pending change until the next reboot.
-
-## Design decisions (agreed 2026-12-14)
-
-| Topic | Decision |
-|---|---|
-| Language / UI | Java, AndroidX Views (AppCompat, ViewPager2, RecyclerView, Material 3) |
-| System bars | Kept; the background is drawn behind them, content goes inside the insets |
-| Edit UX | Drag to move, 4 edges + corners resize, × badge removes; overlap blocked unless toggled on (front/back buttons) |
-| Top icons | Overlay the grid (top right); only the pencil outside edit mode, settings is in the edit toolbar |
-| Drawer grid | Auto from screen size, can be overridden |
-| Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
-| App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
-| Head unit widgets | Radio, Music, BT music, BT phone, GPS, TPMS; data from carService like the stock launcher; Headstart style |
-| ZiQi widgets | Separate plugin APK (code loaded into Headstart, same signing key); GPS stays built in |
-| Widget look | All widgets: colour, transparency, corners, text colour (own widgets); via the label button, live preview |
-
-## Performance notes
-
-- Icons are rendered once to **HARDWARE bitmaps** (GPU upload at load time), and `AppIconView` draws
-  bitmap + text directly (no child views).
-- The background is the **window background** (one opaque layer); pages have no backgrounds (no overdraw).
-  With the system wallpaper the window is translucent and the wallpaper is a second layer (a live one renders
-  all the time), so that mode costs more GPU time.
-- The dashboard page is one long-lived view: widgets are not recreated while paging.
-- The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
-
-## Layout of the code
-
-```
-de.wischbgr.headstart
-├── HeadstartApp, Prefs, LauncherActivity
-├── actions/   ActionCatalog (discovery), ActionController (picker, launch, pins), ActionIcons
-├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
-├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
-│              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
-├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
-│              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs),
-│              PanelWidgetView (drawn widget base), SmoothValue, MobileWidgetView,
-│              LocationHub, TripCounter, DriveWidgetView (GPS base) +
-│              Speed/Altitude/Compass/TripWidgetView
-└── settings/  SettingsActivity, HiddenAppsActivity, ColorPickerDialog, CropActivity, CropView
-
-plugin-api/  de.wischbgr.headstart.plugin: PluginApi, WidgetPlugin, PluginWidget, WidgetCardView, HostStyle,
-             WidgetStyle, StyleableWidget
-ziqi/        de.wischbgr.headstart.ziqi: ZiqiPlugin, CarLink, CarKeys, CarServiceCard,
-             Radio/Music/BtMusic/BtPhone/TpmsWidgetView, AudioStackView (separate APK)
-```
-
-### Adding a built-in widget
-
-Implement `BuiltinWidget` (kind, label, default size in dp, `createView`) and add it to
-`BuiltinWidgets.ALL`. The `kind` string is saved in `dashboard.json`, so keep it stable.
-`isAvailable(Context)` hides a widget from the picker (e.g. without carService).
-
-### Widget plugins
-
-Widgets can also come from separate APKs, loaded into Headstart's process (they look and behave
-like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.headstart.plugin`):
-
-- A plugin declares an activity with an intent filter for `de.wischbgr.headstart.action.WIDGET_PLUGIN` and a
-  meta-data `de.wischbgr.headstart.plugin.entry` naming its `WidgetPlugin` class, which lists `PluginWidget`s.
-- It depends on `plugin-api` with `compileOnly`: at runtime the API classes (and the card base view
-  `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
-- **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
-  `apiVersion()` must equal `PluginApi.VERSION`.
-- Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
-- Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
-  they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).
-
-Build and install the ZiQi plugin:
-
-```
-./gradlew :ziqi:assembleDebug
-adb install -r ziqi/build/outputs/apk/debug/ziqi-debug.apk
-```
-
-### The ZiQi carService (`ziqi/…/CarLink`)
-
-The stock apps talk to `ServiceManager.getService("car")` (`android.car.server.ICarService`) through a vendor
-library. `CarLink` speaks the same binder protocol directly (registerCallback = 1, requestSync = 5,
-requestOneway = 6; values with `request.dm.get_value`, changes as `callback.dm.data_changed`). It works from an
-untrusted app on the unit. `adb shell dumpsys car` lists the registered clients (Headstart is one) and every
-current value, e.g. `state.app.cur_source` (65536 radio, 65537 BT music, 65539 none, 65555 music).
+[MIT](LICENSE)
