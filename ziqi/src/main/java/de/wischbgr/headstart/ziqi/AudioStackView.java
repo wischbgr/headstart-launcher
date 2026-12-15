@@ -268,6 +268,11 @@ public class AudioStackView extends FrameLayout implements StyleableWidget, CarL
     }
 
     @Override
+    public boolean hasHeader() {
+        return true;
+    }
+
+    @Override
     public int defaultBackgroundColor() {
         return ((StyleableWidget) cards[0]).defaultBackgroundColor();
     }

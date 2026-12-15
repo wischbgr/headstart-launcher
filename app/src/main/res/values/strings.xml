@@ -137,6 +137,9 @@
     <string name="style_white">White</string>
     <string name="style_black">Black</string>
     <string name="style_reset">Reset</string>
+    <string name="style_title">Title</string>
+    <string name="style_shown">Shown</string>
+    <string name="style_hidden">Hidden</string>
     <string name="style_bg_colour_title">Widget background</string>
     <string name="style_text_colour_title">Widget text</string>
     <string name="style_percent">%1$d %%</string>

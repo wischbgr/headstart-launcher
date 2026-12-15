@@ -15,4 +15,9 @@ public interface StyleableWidget {
     default float defaultCornerDp() {
         return 12;
     }
+
+    /** True if the widget has a header line (icon + name) that {@link WidgetStyle#hideHeader} can hide. */
+    default boolean hasHeader() {
+        return false;
+    }
 }

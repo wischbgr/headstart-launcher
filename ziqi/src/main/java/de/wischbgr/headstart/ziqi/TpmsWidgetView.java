@@ -103,6 +103,11 @@ public class TpmsWidgetView extends View implements StyleableWidget {
     }
 
     @Override
+    public boolean hasHeader() {
+        return true;
+    }
+
+    @Override
     public int defaultBackgroundColor() {
         return HostStyle.defaultPanelColor(0xFF26C6DA);
     }
@@ -136,24 +141,27 @@ public class TpmsWidgetView extends View implements StyleableWidget {
         if (panelPaint.getAlpha() > 0) canvas.drawRoundRect(rect, radius, radius, panelPaint);
         float pad = Math.max(6 * density, Math.min(h * 0.08f, 14 * density));
 
-        // Header: icon + "Tyre pressure" (or the warning).
+        // Header: icon + "Tyre pressure" (or the warning). A hidden title still shows a warning.
         float headerPx = Math.max(10 * density, Math.min(h * 0.09f, 15 * density));
         boolean warning = report != null && report.optBoolean("warningShow");
+        boolean header = warning || !style.hideHeader;
         String caption = warning && !report.optString("warningValue").isEmpty()
                 ? report.optString("warningValue") : getContext().getString(R.string.builtin_tpms);
         int is = Math.round(headerPx * 1.15f);
-        icon.setBounds((int) pad, (int) pad, (int) pad + is, (int) pad + is);
-        icon.draw(canvas);
-        text.setTextSize(headerPx);
-        text.setTextAlign(Paint.Align.LEFT);
-        icon.setTint(warning ? 0xFFFF5252 : 0xFF26C6DA);
-        text.setColor(warning ? 0xFFFF5252 : style.textColor(0xB3));
-        text.setFakeBoldText(false);
-        float capX = pad + is + 5 * density;
-        canvas.drawText(TextUtils.ellipsize(caption, text, w - capX - pad, TextUtils.TruncateAt.END).toString(),
-                capX, pad + is / 2f - (text.ascent() + text.descent()) / 2f, text);
+        if (header) {
+            icon.setBounds((int) pad, (int) pad, (int) pad + is, (int) pad + is);
+            icon.draw(canvas);
+            text.setTextSize(headerPx);
+            text.setTextAlign(Paint.Align.LEFT);
+            icon.setTint(warning ? 0xFFFF5252 : 0xFF26C6DA);
+            text.setColor(warning ? 0xFFFF5252 : style.textColor(0xB3));
+            text.setFakeBoldText(false);
+            float capX = pad + is + 5 * density;
+            canvas.drawText(TextUtils.ellipsize(caption, text, w - capX - pad, TextUtils.TruncateAt.END).toString(),
+                    capX, pad + is / 2f - (text.ascent() + text.descent()) / 2f, text);
+        }
 
-        float top = pad + is + 6 * density;
+        float top = header ? pad + is + 6 * density : pad;
         float areaH = h - top - pad;
         float areaW = w - 2 * pad;
         if (report == null) {

@@ -89,6 +89,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     jumps the speed can't explain, so GPS jitter while parked and time with another app in front don't add up.
     It counts only while Headstart gets fixes (another app in front: no). Tap starts a new trip; one also starts
     by itself after 120 min without moving. Saved in the `trip` preferences.
+  - Every widget with a header (these four, GPS, the ZiQi cards) can hide it: edit mode → label button →
+    Title: Shown / Hidden (saved per widget as `hideHeader`; the body then uses the space). Tyre pressure still
+    shows a warning in its header.
   - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
     permission first if missing.
 

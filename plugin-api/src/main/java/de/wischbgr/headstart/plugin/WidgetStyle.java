@@ -6,7 +6,7 @@ package de.wischbgr.headstart.plugin;
  */
 public final class WidgetStyle {
 
-    public static final WidgetStyle DEFAULT = new WidgetStyle(null, -1, -1, null);
+    public static final WidgetStyle DEFAULT = new WidgetStyle(null, -1, -1, null, false);
 
     /** Background RGB (alpha ignored), or null for the widget's own default colour. */
     public final Integer background;
@@ -16,12 +16,19 @@ public final class WidgetStyle {
     public final float cornerDp;
     /** Text and icon colour (ARGB), or null for the default (white). */
     public final Integer text;
+    /** Hide the header line (icon + name) of widgets that have one, see {@link StyleableWidget#hasHeader()}. */
+    public final boolean hideHeader;
 
     public WidgetStyle(Integer background, int alpha, float cornerDp, Integer text) {
+        this(background, alpha, cornerDp, text, false);
+    }
+
+    public WidgetStyle(Integer background, int alpha, float cornerDp, Integer text, boolean hideHeader) {
         this.background = background;
         this.alpha = alpha;
         this.cornerDp = cornerDp;
         this.text = text;
+        this.hideHeader = hideHeader;
     }
 
     /** The background to draw, given the widget's default background (ARGB, may be transparent). */
@@ -43,6 +50,6 @@ public final class WidgetStyle {
     }
 
     public boolean isDefault() {
-        return background == null && alpha < 0 && cornerDp < 0 && text == null;
+        return background == null && alpha < 0 && cornerDp < 0 && text == null && !hideHeader;
     }
 }

@@ -65,6 +65,11 @@ public final class WidgetStyler {
         return v instanceof StyleableWidget;
     }
 
+    /** Whether the widget has a header line that can be hidden. */
+    public static boolean hasHeader(View v) {
+        return v instanceof StyleableWidget && ((StyleableWidget) v).hasHeader();
+    }
+
     private WidgetStyler() {
     }
 }

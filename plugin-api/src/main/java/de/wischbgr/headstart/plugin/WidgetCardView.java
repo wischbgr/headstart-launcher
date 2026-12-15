@@ -248,8 +248,15 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     @Override
     public void setWidgetStyle(WidgetStyle style) {
+        boolean headerChanged = style != null && style.hideHeader != this.style.hideHeader;
         this.style = style != null ? style : WidgetStyle.DEFAULT;
         applyStyle();
+        if (headerChanged) requestLayout();
+    }
+
+    @Override
+    public boolean hasHeader() {
+        return true;
     }
 
     @Override
@@ -357,7 +364,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         int tw = textR - textL;
 
         // Text lines: title always; header, subtitle and progress only when there is room.
-        headerShown = textH >= 44 * density;
+        headerShown = textH >= 44 * density && !style.hideHeader;
         subShown = textH >= 60 * density && subtitle.length() > 0;
         boolean prog = showProgress && textH >= 76 * density;
         float progH = prog ? 4 * density : 0;

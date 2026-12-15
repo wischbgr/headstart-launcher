@@ -62,6 +62,8 @@ public final class DashboardItem {
     public int cornerDp = -1;
     /** Widgets only: text colour (ARGB), or null for the default. */
     public Integer textColor;
+    /** Widgets only: hide the header line (icon + name). */
+    public boolean hideHeader;
 
     public DashboardItem(long id, int type, int x, int y, int w, int h,
                          String component, int widgetId, String builtin) {
@@ -86,7 +88,7 @@ public final class DashboardItem {
     }
 
     public WidgetStyle style() {
-        return new WidgetStyle(bgColor, bgAlpha, cornerDp, textColor);
+        return new WidgetStyle(bgColor, bgAlpha, cornerDp, textColor, hideHeader);
     }
 
     public void resetStyle() {
@@ -94,6 +96,7 @@ public final class DashboardItem {
         bgAlpha = -1;
         cornerDp = -1;
         textColor = null;
+        hideHeader = false;
     }
 
     public boolean overlaps(int ox, int oy, int ow, int oh) {
@@ -125,6 +128,7 @@ public final class DashboardItem {
         if (bgAlpha >= 0) o.put("bgAlpha", bgAlpha);
         if (cornerDp >= 0) o.put("cornerDp", cornerDp);
         if (textColor != null) o.put("textColor", textColor & 0xFFFFFFFFL);
+        if (hideHeader) o.put("hideHeader", true);
         if (actionKind != null) o.put("actionKind", actionKind);
         if (actionPackage != null) o.put("actionPackage", actionPackage);
         if (shortcutId != null) o.put("shortcutId", shortcutId);
@@ -149,6 +153,7 @@ public final class DashboardItem {
         item.bgAlpha = o.optInt("bgAlpha", -1);
         item.cornerDp = o.optInt("cornerDp", -1);
         item.textColor = o.has("textColor") ? (int) o.optLong("textColor") : null;
+        item.hideHeader = o.optBoolean("hideHeader", false);
         item.actionKind = o.has("actionKind") ? o.optString("actionKind") : null;
         item.actionPackage = o.has("actionPackage") ? o.optString("actionPackage") : null;
         item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;

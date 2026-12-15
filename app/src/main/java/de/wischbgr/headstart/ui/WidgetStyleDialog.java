@@ -41,8 +41,9 @@ public final class WidgetStyleDialog {
     private final int defaultBg;
     private final float defaultCorner;
     private final boolean hasText;
+    private final boolean hasHeader;
 
-    private Chip bgDefault, bgColour, textWhite, textBlack, textColour;
+    private Chip bgDefault, bgColour, textWhite, textBlack, textColour, titleShown, titleHidden;
     private Slider transparency, corners;
     private TextView transparencyValue, cornersValue;
     private MaterialButton reset;
@@ -62,6 +63,7 @@ public final class WidgetStyleDialog {
         this.defaultBg = WidgetStyler.defaultBackground(target);
         this.defaultCorner = WidgetStyler.defaultCornerDp(target);
         this.hasText = WidgetStyler.hasText(target);
+        this.hasHeader = WidgetStyler.hasHeader(target);
     }
 
     private int dp(float v) {
@@ -115,6 +117,18 @@ public final class WidgetStyleDialog {
                 changedStyle();
             });
             textColour = chip(text, R.string.style_colour, v -> pickColour(false));
+        }
+
+        if (hasHeader) {
+            ChipGroup title = row(root, R.string.style_title, chipGroup());
+            titleShown = chip(title, R.string.style_shown, v -> {
+                item.hideHeader = false;
+                changedStyle();
+            });
+            titleHidden = chip(title, R.string.style_hidden, v -> {
+                item.hideHeader = true;
+                changedStyle();
+            });
         }
 
         reset = new MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle);
@@ -195,6 +209,10 @@ public final class WidgetStyleDialog {
             boolean custom = tc != null && tc != Color.WHITE && tc != Color.BLACK;
             textColour.setChecked(custom);
             textColour.setChipIcon(swatch(custom ? tc : null));
+        }
+        if (hasHeader) {
+            titleShown.setChecked(!item.hideHeader);
+            titleHidden.setChecked(item.hideHeader);
         }
         reset.setEnabled(!item.style().isDefault());
         syncing = false;

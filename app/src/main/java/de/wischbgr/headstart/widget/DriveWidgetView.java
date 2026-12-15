@@ -182,6 +182,11 @@ abstract class DriveWidgetView extends View implements StyleableWidget, Location
     }
 
     @Override
+    public boolean hasHeader() {
+        return true;
+    }
+
+    @Override
     public int defaultBackgroundColor() {
         return HostStyle.defaultPanelColor(tint);
     }
@@ -210,7 +215,7 @@ abstract class DriveWidgetView extends View implements StyleableWidget, Location
         float pad = clamp(h * 0.08f, 6 * density, 14 * density);
         float top = pad;
         // Header (icon + name) only when there is room for it and a useful body.
-        if (h >= 90 * density) {
+        if (h >= 90 * density && !style.hideHeader) {
             float px = clamp(h * 0.12f, 11 * density, 16 * density);
             int s = Math.round(px * 1.15f);
             icon.setBounds((int) pad, (int) top, (int) pad + s, (int) top + s);
