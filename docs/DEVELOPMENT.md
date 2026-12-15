@@ -74,11 +74,15 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   another 45 ms later moving 45 %. How it moves is chosen in Settings → Dashboard
   (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
   shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
-  or None (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
+  or None (instant cover, text still fades; waits up to 900 ms for a cover still loading; Media apps hands on a new track's cover even if it is the same picture) and title/subtitle fade back in; without a cover only the
   text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
   the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
   app), else forwards; a second change within 1.2 s (metadata arriving in pieces) keeps the first one's direction.
   Each decision is logged (`adb logcat -s HeadstartCard`).
+  While the cover turns, its clipping to the rounded outline is off: on the ZQ9109's PowerVR GPU a view clipped
+  to its outline is not drawn while it has a 3D rotation (it vanished for the whole turn).
+  Debug builds replay the animation on visible cards: `adb shell am broadcast -a
+  de.wischbgr.headstart.DEBUG_TRACK_CHANGE [--ez back true]` (logs the cover's state as it runs).
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
     `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.

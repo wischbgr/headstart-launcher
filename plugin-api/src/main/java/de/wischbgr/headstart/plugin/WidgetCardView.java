@@ -213,7 +213,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     // ------------------------------------------------------------------ track change: cover flip
 
     /** Out: turn to the edge while fading away; in: the new cover turns back while fading in. */
-    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 260, FLIP_IN_MS = 320;
+    private static final long FLIP_WAIT_MS = 900, FLIP_OUT_MS = 260, FLIP_IN_MS = 320;
     /** A ⏮/⏭ press on the card counts for the next track change within this time. */
     private static final long PRESS_WINDOW_MS = 4000;
     /** Changes this close together (metadata arriving in pieces) keep the first one's direction. */
@@ -227,7 +227,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /**
      * Identity of the current track (e.g. title + artist, or the file). When it changes while the
-     * card is visible, the cover flips over to the new one (it waits up to 450 ms for a cover that
+     * card is visible, the cover flips over to the new one (it waits up to 900 ms for a cover that
      * is still loading) and title and subtitle fade back in; without a cover only the text fades.
      * Call it before setting the new track's texts and cover. null = nothing playing (no change).
      * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
@@ -281,6 +281,27 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         pressAt = android.os.SystemClock.uptimeMillis();
     }
 
+    /**
+     * Debug builds: plays the track-change animation with the current cover and texts, as if a
+     * new track had started (no real change). Logs the cover's state while it runs.
+     */
+    public void debugTrackChange(boolean back) {
+        if (trackId == null) trackId = "debug";
+        android.graphics.drawable.Drawable d = art.getDrawable();
+        Bitmap bm = d instanceof android.graphics.drawable.BitmapDrawable
+                ? ((android.graphics.drawable.BitmapDrawable) d).getBitmap() : null;
+        noteSkip(back);
+        lastChangeAt = -BURST_MS;
+        setTrackId(new Object());
+        if (bm != null) postDelayed(() -> setArt(bm), 100);
+        for (int ms : new int[]{120, 160, 220, 300, 420, 520, 650}) {
+            postDelayed(() -> Log.d("HeadstartCard", "probe +" + ms + ": art alpha " + art.getAlpha()
+                    + " rotX " + art.getRotationX() + " rotY " + art.getRotationY() + " scale " + art.getScaleX()
+                    + " vis " + art.getVisibility() + " " + art.getWidth() + "x" + art.getHeight()
+                    + " layer " + art.getLayerType() + " clip " + art.getClipToOutline()), ms);
+        }
+    }
+
     /** Same as {@code noteSkip(true)}. */
     protected void noteSkipBack() {
         noteSkip(true);
@@ -297,6 +318,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         flipFirstHalf = true;
         flipKind = HostStyle.trackAnimation();
         flipDir = flipBackwards ? -1f : 1f;
+        // While the cover turns, no clipping to its rounded outline: on the head unit's GPU a view
+        // clipped to its outline is not drawn at all while it has a 3D rotation.
+        art.setClipToOutline(false);
         boolean none = flipKind == HostStyle.TRACK_NONE;
         List<View> out = new ArrayList<>(ghosts);
         if (art.getVisibility() == VISIBLE && !none) out.add(art);
@@ -336,6 +360,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     private void onFlipDone() {
+        art.setClipToOutline(true);
         flipRunning = false;
         for (View v : new View[]{art, title, subtitle}) v.resetPivot();
     }
@@ -472,6 +497,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             v.animate().cancel();
             resetTransform(v);
         }
+        art.setClipToOutline(true);
     }
 
     @Override
@@ -978,6 +1004,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         public void draw(Canvas c) {
             super.draw(c);
             if (!hero) return;
+            // Drawn into the view's own hardware layer (setHero), so DST_IN only fades the cover.
             int h = getHeight();
             if (h != maskH) {
                 maskH = h;

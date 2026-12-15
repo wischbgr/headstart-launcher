@@ -64,6 +64,7 @@ public class MediaAppWidgetView extends CarServiceCard {
     private boolean sessionsListening;
     private boolean wasPlaying;
     private Bitmap artSource;
+    private String lastTrackId;
     /** Cover URI being shown or loaded (when the app gives no bitmap). */
     private String artUri;
 
@@ -339,7 +340,12 @@ public class MediaAppWidgetView extends CarServiceCard {
         String title = text(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         String artist = text(md, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         String album = text(md, MediaMetadata.METADATA_KEY_ALBUM, null);
-        setTrackId(title == null ? null : pkg + "\n" + title + "\n" + artist);
+        String id = title == null ? null : pkg + "\n" + title + "\n" + artist;
+        // A new track's cover is always handed on, also when it is the same picture (same album):
+        // the track change animation waits for it.
+        if (id != null && !id.equals(lastTrackId)) artSource = null;
+        lastTrackId = id;
+        setTrackId(id);
         if (title == null) {
             setTitle(c.getString(R.string.car_nothing_playing));
             setSubtitle(null);
@@ -394,7 +400,8 @@ public class MediaAppWidgetView extends CarServiceCard {
 
     /** Cover art, scaled down once per bitmap the app hands over. */
     private void showArt(Bitmap b) {
-        if (b == artSource) return;
+        // Each metadata read hands over a new Bitmap object, also for the same cover.
+        if (b == artSource || (b != null && artSource != null && b.sameAs(artSource))) return;
         artSource = b;
         setArt(Covers.scale(b, Math.round(160 * density)));
     }

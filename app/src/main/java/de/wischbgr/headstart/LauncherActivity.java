@@ -293,8 +293,31 @@ public class LauncherActivity extends AppCompatActivity
         pf.addAction(Intent.ACTION_PACKAGE_CHANGED);
         pf.addDataScheme("package");
         registerReceiver(pluginReceiver, pf);
+        if (BuildConfig.DEBUG) {
+            // adb shell am broadcast -a de.wischbgr.headstart.DEBUG_TRACK_CHANGE [--ez back true]
+            registerReceiver(debugTrackReceiver, new IntentFilter("de.wischbgr.headstart.DEBUG_TRACK_CHANGE"));
+        }
         prefs.sp().registerOnSharedPreferenceChangeListener(this);
         if (repo.isLoaded()) onAppsChanged();
+    }
+
+    /** Debug builds: replays the track-change animation on every visible media card. */
+    private final android.content.BroadcastReceiver debugTrackReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent intent) {
+            debugTrackChange(getWindow().getDecorView(), intent.getBooleanExtra("back", false));
+        }
+    };
+
+    private static void debugTrackChange(View v, boolean back) {
+        if (v instanceof de.wischbgr.headstart.plugin.WidgetCardView) {
+            if (v.isShown()) ((de.wischbgr.headstart.plugin.WidgetCardView) v).debugTrackChange(back);
+            return;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) debugTrackChange(g.getChildAt(i), back);
+        }
     }
 
     @Override
@@ -325,6 +348,7 @@ public class LauncherActivity extends AppCompatActivity
         repo.removeListener(appsListener);
         repo.removeRemovalListener(removalListener);
         unregisterReceiver(pluginReceiver);
+        if (BuildConfig.DEBUG) unregisterReceiver(debugTrackReceiver);
         prefs.sp().unregisterOnSharedPreferenceChangeListener(this);
         if (fpsMeter != null) fpsMeter.stop();
         if (hiddenDialog != null) hiddenDialog.dismiss();
