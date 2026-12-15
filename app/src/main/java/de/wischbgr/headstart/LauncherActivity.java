@@ -30,6 +30,7 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -47,6 +48,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -896,6 +898,16 @@ public class LauncherActivity extends AppCompatActivity
             });
         }
         openDialog = b.show();
+        setButtonIcon(openDialog, AlertDialog.BUTTON_NEUTRAL, R.drawable.ic_info);
+        setButtonIcon(openDialog, AlertDialog.BUTTON_POSITIVE, R.drawable.ic_delete);
+    }
+
+    /** Puts an icon in front of a dialog button's text (Material buttons tint it like the text). */
+    private static void setButtonIcon(AlertDialog dialog, int which, int iconRes) {
+        Button button = dialog.getButton(which);
+        if (button instanceof MaterialButton) {
+            ((MaterialButton) button).setIconResource(iconRes);
+        }
     }
 
     /** An app was really uninstalled (not updated): drop its shortcuts and widgets. */
