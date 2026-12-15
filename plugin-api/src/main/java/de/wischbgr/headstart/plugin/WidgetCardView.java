@@ -49,7 +49,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private final TextView caption;
     private final TextView title;
     private final TextView subtitle;
-    private final ImageView art;
+    private final FadingImageView art;
+    /** Dark pill behind the header while it sits on the cover (hero layout). */
+    private final View headerPill;
     private final List<ImageButton> buttons = new ArrayList<>();
     private ImageButton primaryButton;
 
@@ -86,17 +88,30 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         title.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         subtitle = line(context, false);
 
-        art = new ImageView(context);
+        art = new FadingImageView(context);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setVisibility(GONE);
         art.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 8 * density);
+                if (hero) {
+                    // Card corners on top; the bottom edge fades out, so no corners there.
+                    float r = cornerPx();
+                    outline.setRoundRect(0, 0, view.getWidth(), Math.round(view.getHeight() + r), r);
+                } else {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), 8 * density);
+                }
             }
         });
         art.setClipToOutline(true);
-        addView(art);
+        // Under everything: in the hero layout the header and the text lie on the cover.
+        addView(art, 0);
+        headerPill = new View(context);
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(0x73000000);
+        pill.setCornerRadius(999);
+        headerPill.setBackground(pill);
+        addView(headerPill, 1);
 
         // Ripple over the whole panel; the panel itself is drawn in onDraw.
         panelMask.setColor(Color.WHITE);
@@ -173,6 +188,17 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             art.setVisibility(show ? VISIBLE : GONE);
             requestLayout();
         }
+    }
+
+    /**
+     * Lets the card use the "hero" layout when it has cover art and is tall enough (height at
+     * least ¾ of the width and 200 dp): the cover across the top, fading out into the panel, the
+     * header in a pill on it, title and subtitle over its lower edge, then progress and controls.
+     */
+    protected void setHeroArt(boolean allowed) {
+        if (heroAllowed == allowed) return;
+        heroAllowed = allowed;
+        requestLayout();
     }
 
     /** Adds a control button; the primary one (play/pause) gets a round background. */
@@ -289,6 +315,11 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         rect.set(0, 0, getWidth(), getHeight());
         float r = cornerPx();
         if (panelPaint.getAlpha() > 0) canvas.drawRoundRect(rect, r, r, panelPaint);
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
         if (showProgress && progress >= 0 && progressRect.width() > 0) {
             float pr = progressRect.height() / 2f;
             canvas.drawRoundRect(progressRect, pr, pr, progressBg);
@@ -313,6 +344,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         int h = MeasureSpec.getSize(heightMeasureSpec);
         setMeasuredDimension(w, h);
         if (w == 0 || h == 0) return;
+
+        if (measureHero(w, h)) return;
 
         float pad = clamp(h * 0.08f, 6 * density, 14 * density);
         float innerW = w - 2 * pad;
@@ -430,8 +463,176 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
     }
 
+    // ------------------------------------------------------------------ hero layout
+
+    private boolean heroAllowed;
+    /** The hero layout is in use (decided in onMeasure). */
+    private boolean hero;
+    private int heroH;
+    private int pillL, pillT, pillR, pillB;
+
+    /** Measures the hero layout if it applies; false: use the normal one. */
+    private boolean measureHero(int w, int h) {
+        boolean use = heroAllowed && art.getVisibility() != GONE
+                && h >= w * 0.75f && h >= 200 * density;
+        int n = 0;
+        for (ImageButton b : buttons) if (b.getVisibility() != GONE) n++;
+        float pad = clamp(w * 0.045f, 8 * density, 24 * density);
+        int tw = (int) (w - 2 * pad);
+        int hh = (int) Math.min(w, h * 0.62f);
+        float titlePx = clamp(h * 0.07f, 14 * density, 34 * density);
+        float subPx = clamp(titlePx * 0.56f, 11 * density, 20 * density);
+        float progH = showProgress ? 4 * density : 0;
+        if (use) {
+            // Room for the controls below the text?
+            float textBottom = hh * 0.72f + titlePx * 1.25f + (subtitle.length() > 0 ? subPx * 1.4f : 0)
+                    + (showProgress ? 12 * density + progH : 0);
+            use = n == 0 || h - pad - textBottom - 8 * density >= 26 * density;
+        }
+        if (use != hero) {
+            hero = use;
+            art.setFade(use);
+            art.invalidateOutline();
+            int shadow = use ? 0x99000000 : 0;
+            float sr = use ? 4 * density : 0;
+            title.setShadowLayer(sr, 0, use ? density : 0, shadow);
+            subtitle.setShadowLayer(sr, 0, use ? density : 0, shadow);
+        }
+        if (!use) {
+            headerPill.measure(exactly(0), exactly(0));
+            return false;
+        }
+        heroH = hh;
+        art.measure(exactly(w), exactly(hh));
+        textL = (int) pad;
+        textR = (int) (w - pad);
+
+        // Header in a pill on the cover.
+        headerShown = !style.hideHeader;
+        float headerPx = clamp(h * 0.034f, 11 * density, 16 * density);
+        setPx(caption, headerPx);
+        int iconS = (int) (headerPx * 1.15f);
+        float padX = headerPx * 0.75f, padY = headerPx * 0.4f;
+        measurePaint.set(caption.getPaint());
+        int capW = (int) Math.min(measurePaint.measureText(caption.getText(), 0, caption.length()) + 2,
+                tw * 0.7f - iconS - 2 * padX);
+        headerIcon.measure(exactly(headerShown ? iconS : 0), exactly(headerShown ? iconS : 0));
+        caption.measure(exactly(headerShown ? capW : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int rowH = Math.max(iconS, caption.getMeasuredHeight());
+        headerTop = (int) (pad + padY);
+        pillL = (int) (pad - padX * 0.5f);
+        pillT = (int) pad;
+        pillR = (int) (pad + iconS + 5 * density + capW + padX * 0.5f);
+        pillB = (int) (headerTop + rowH + padY);
+        headerPill.measure(exactly(headerShown ? pillR - pillL : 0), exactly(headerShown ? pillB - pillT : 0));
+
+        // Title (one line) and subtitle over the cover's lower edge.
+        if (title.getMaxLines() != 1) title.setMaxLines(1);
+        setPx(title, fit(title, titlePx, tw, 0.6f, 12 * density));
+        setPx(subtitle, fit(subtitle, subPx, tw, 0.7f, 10 * density));
+        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        subShown = subtitle.length() > 0;
+        subtitle.measure(exactly(subShown ? tw : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        titleTop = (int) Math.max(hh * 0.72f, headerShown ? pillB + 6 * density : pad);
+        float y = titleTop + title.getMeasuredHeight();
+        if (subShown) {
+            subTop = (int) (y + 2 * density);
+            y = subTop + subtitle.getMeasuredHeight();
+        }
+        if (showProgress) {
+            y += 12 * density;
+            progressRect.set(textL, y, textR, y + progH);
+            y += progH;
+        } else {
+            progressRect.setEmpty();
+        }
+
+        // Controls centred in what is left.
+        float top = y + 8 * density, bottom = h - pad;
+        if (n > 0) {
+            btnSize = (int) clamp((bottom - top) * 0.8f, 26 * density, 64 * density);
+            btnSize = (int) Math.min(btnSize, tw / (n * 1.3f));
+            btnGap = (int) (btnSize * 0.3f);
+            int rowW = n * btnSize + (n - 1) * btnGap;
+            btnLeft = (w - rowW) / 2;
+            btnTop = (int) (top + (bottom - top - btnSize) / 2f);
+        }
+        for (ImageButton b : buttons) {
+            int s = b.getVisibility() == GONE ? 0 : btnSize;
+            b.setPadding(s / 5, s / 5, s / 5, s / 5);
+            b.measure(exactly(s), exactly(s));
+        }
+        return true;
+    }
+
+    private void layoutHero() {
+        art.layout(0, 0, art.getMeasuredWidth(), heroH);
+        if (headerShown) {
+            headerPill.layout(pillL, pillT, pillR, pillB);
+            int iconS = headerIcon.getMeasuredWidth();
+            int capH = caption.getMeasuredHeight();
+            int rowH = Math.max(iconS, capH);
+            headerIcon.layout(textL, headerTop + (rowH - iconS) / 2, textL + iconS, headerTop + (rowH + iconS) / 2);
+            int cx = textL + iconS + (int) (5 * density);
+            caption.layout(cx, headerTop + (rowH - capH) / 2, cx + caption.getMeasuredWidth(), headerTop + (rowH + capH) / 2);
+        } else {
+            headerPill.layout(0, 0, 0, 0);
+            headerIcon.layout(0, 0, 0, 0);
+            caption.layout(0, 0, 0, 0);
+        }
+        title.layout(textL, titleTop, textR, titleTop + title.getMeasuredHeight());
+        if (subShown) subtitle.layout(textL, subTop, textR, subTop + subtitle.getMeasuredHeight());
+        else subtitle.layout(0, 0, 0, 0);
+        int x = btnLeft;
+        for (ImageButton btn : buttons) {
+            if (btn.getVisibility() == GONE) {
+                btn.layout(0, 0, 0, 0);
+                continue;
+            }
+            btn.layout(x, btnTop, x + btnSize, btnTop + btnSize);
+            x += btnSize + btnGap;
+        }
+    }
+
+    /** Cover art whose lower half can fade out to transparent (own layer, alpha mask). */
+    private static final class FadingImageView extends ImageView {
+        private final Paint mask = new Paint();
+        private boolean fade;
+        private int maskH = -1;
+
+        FadingImageView(Context context) {
+            super(context);
+            mask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        }
+
+        void setFade(boolean on) {
+            if (fade == on) return;
+            fade = on;
+            setLayerType(on ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
+            invalidate();
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            super.draw(c);
+            if (!fade) return;
+            int h = getHeight();
+            if (h != maskH) {
+                maskH = h;
+                mask.setShader(new android.graphics.LinearGradient(0, h * 0.45f, 0, h,
+                        0xFF000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
+            }
+            c.drawRect(0, 0, getWidth(), h, mask);
+        }
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        if (hero) {
+            layoutHero();
+            return;
+        }
+        headerPill.layout(0, 0, 0, 0);
         if (artS > 0) art.layout(artL, artT, artL + artS, artT + artS);
         else art.layout(0, 0, 0, 0);
         if (headerShown) {

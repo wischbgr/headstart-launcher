@@ -108,6 +108,7 @@ public class MediaAppWidgetView extends CarServiceCard {
             if (controller != null) controller.getTransportControls().skipToNext();
         });
         setCaption(context.getString(R.string.media_apps));
+        setHeroArt(true);
     }
 
     void setPlayingListener(PlayingListener l) {
