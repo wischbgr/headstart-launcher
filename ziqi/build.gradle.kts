@@ -35,6 +35,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // With keystore.properties, test builds use the release key too, so they install over
+            // release builds on the head unit (and the other way round) without an uninstall.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         release {
             // Headstart loads the entry class by name: no shrinking or renaming.
             isMinifyEnabled = false

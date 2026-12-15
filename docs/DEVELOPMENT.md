@@ -24,8 +24,15 @@ keyAlias=…
 keyPassword=…
 ```
 
-Without that file release builds fall back to the debug key. Headstart and its plugins must be signed with the
-same key; Android also refuses to update an app signed with another key, so switching keys needs an uninstall.
+With it, debug builds use that key too, so test and release builds install over each other. Without it
+release builds fall back to the debug key. Headstart and its plugins must be signed with the same key; Android
+also refuses to update an app signed with another key, so switching keys needs an uninstall. To keep the
+dashboard and settings, copy `files/` and `shared_prefs/` out of `/data/data/de.wischbgr.headstart` as root
+before, and back after the install (`chown` to the new app uid, `restorecon`). Other apps' widgets lose their
+binding with the uninstall: after `adb shell appwidget grantbind --package de.wischbgr.headstart` Headstart binds
+them again by itself on the next start (new widget ids; the widgets' own settings start fresh). Notification
+access (`cmd notification allow_listener …`), the home app (`cmd package set-home-activity …`) and the APatch
+root entry (APatch drops it on uninstall) have to be set again too.
 
 ## Emulator (matches the head unit)
 

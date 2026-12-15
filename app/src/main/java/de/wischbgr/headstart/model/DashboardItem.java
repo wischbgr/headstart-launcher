@@ -38,8 +38,8 @@ public final class DashboardItem {
     public int h;
     /** TYPE_APP: activity component. TYPE_WIDGET: provider component. */
     public final String component;
-    /** TYPE_WIDGET: the AppWidget id bound to our host. */
-    public final int widgetId;
+    /** TYPE_WIDGET: the AppWidget id bound to our host (a new one if the binding had to be made again). */
+    public int widgetId;
     /** TYPE_BUILTIN: the built-in widget kind, see BuiltinWidgets. */
     public final String builtin;
     /** TYPE_ACTION: ACTION_SHORTCUT / ACTION_ACTIVITY / ACTION_INTENT. */

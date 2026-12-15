@@ -9,6 +9,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -444,6 +445,7 @@ public class LauncherActivity extends AppCompatActivity
             }
             case DashboardItem.TYPE_WIDGET: {
                 AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(item.widgetId);
+                if (info == null) info = rebindWidget(item);
                 if (info == null) return placeholder(getString(R.string.widget_unavailable));
                 View wv = widgetHost.createView(widgetContext, item.widgetId, info);
                 WidgetStyler.apply(wv, item);
@@ -698,6 +700,33 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     // ------------------------------------------------------------------ AppWidget binding
+
+    /**
+     * The widget's binding is gone (Headstart was reinstalled, e.g. with another signing key, or
+     * restored from a backup): bind the same provider to a new id, if Headstart may bind widgets
+     * without asking (`adb shell appwidget grantbind --package de.wischbgr.headstart`, or "Always
+     * allow" in the bind dialog). The widget starts fresh: its own settings are not carried over.
+     */
+    private AppWidgetProviderInfo rebindWidget(DashboardItem item) {
+        ComponentName provider = item.component != null ? ComponentName.unflattenFromString(item.component) : null;
+        if (provider == null) return null;
+        int id = widgetHost.allocateAppWidgetId();
+        try {
+            if (widgetManager.bindAppWidgetIdIfAllowed(id, provider)) {
+                AppWidgetProviderInfo info = widgetManager.getAppWidgetInfo(id);
+                if (info != null) {
+                    Log.i(TAG, "widget " + item.component + " bound again: " + item.widgetId + " -> " + id);
+                    item.widgetId = id;
+                    store.save();
+                    return info;
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "binding " + item.component + " again failed", e);
+        }
+        widgetHost.deleteAppWidgetId(id);
+        return null;
+    }
 
     @SuppressWarnings("deprecation")
     private void bindWidget(AppWidgetProviderInfo info) {
