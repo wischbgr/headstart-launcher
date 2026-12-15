@@ -5,11 +5,12 @@ import android.widget.ImageButton;
 
 import de.wischbgr.headstart.ziqi.R;
 
-/** Bluetooth audio (A2DP/AVRCP): title, artist, phone; prev / play-pause / next. */
+/** Bluetooth audio (A2DP/AVRCP): title, artist, phone, cover (if the phone sends one); prev / play-pause / next. */
 public class BtMusicWidgetView extends CarServiceCard {
 
     private String title, artist, device;
     private boolean playing, connected;
+    private String cover;
     private final ImageButton play;
 
     public BtMusicWidgetView(Context context) {
@@ -17,7 +18,8 @@ public class BtMusicWidgetView extends CarServiceCard {
                 CarKeys.BT_AVRCP_INFO, CarLink.TYPE_STRING_ARRAY,
                 CarKeys.BT_A2DP_STATE, CarLink.TYPE_INT,
                 CarKeys.BT_HFP_STATE, CarLink.TYPE_INT,
-                CarKeys.BT_REMOTE_NAME, CarLink.TYPE_STRING);
+                CarKeys.BT_REMOTE_NAME, CarLink.TYPE_STRING,
+                CarKeys.BT_ALBUM_ART, CarLink.TYPE_STRING);
         setOpenTarget("android.car.app.bt", "android.car.app.bt.BtMainMusic");
         addButton(R.drawable.ic_car_prev, R.string.car_prev, false, () -> command(CarKeys.BT_A2DP_PREV));
         play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, () -> command(CarKeys.BT_A2DP_PLAY_PAUSE));
@@ -49,6 +51,9 @@ public class BtMusicWidgetView extends CarServiceCard {
                 int s = asInt(value, 0);
                 connected = s >= CarKeys.HFP_CONNECTED;
                 break;
+            case CarKeys.BT_ALBUM_ART:
+                loadCover(value instanceof String ? (String) value : null);
+                break;
             case CarKeys.BT_REMOTE_NAME:
                 device = value instanceof String ? (String) value : null;
                 break;
@@ -65,6 +70,7 @@ public class BtMusicWidgetView extends CarServiceCard {
         if (!connected) {
             setTitle(c.getString(R.string.car_bt_music_not_connected));
             setSubtitle(null);
+            if (cover != null) loadCover(null);
         } else if (title != null && !title.isEmpty()) {
             setTitle(title);
             setSubtitle(artist);
@@ -74,6 +80,18 @@ public class BtMusicWidgetView extends CarServiceCard {
         }
         boolean showPause = playing && currentSource == CarKeys.APP_BT_MUSIC;
         setButtonIcon(play, showPause ? R.drawable.ic_car_pause : R.drawable.ic_car_play);
+    }
+
+    /** The BT service saves each cover to a file and reports its path; the same path may get a new picture. */
+    private void loadCover(String path) {
+        cover = path;
+        if (path == null || path.isEmpty() || "null".equals(path)) {
+            setArt(null);
+            return;
+        }
+        Covers.load(this, path, Math.round(160 * density), bm -> {
+            if (path.equals(cover)) setArt(bm);
+        });
     }
 
     @Override

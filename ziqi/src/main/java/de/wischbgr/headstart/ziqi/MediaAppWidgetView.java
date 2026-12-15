@@ -29,8 +29,9 @@ import de.wischbgr.headstart.plugin.HostMedia;
  * "Media apps" card of the Audio stack: the media session of whichever app plays (Spotify,
  * YouTube Music, podcasts, …): app name, title, artist · album, cover, progress and
  * prev / play-pause / next. Needs notification access for Headstart's listener (Android settings;
- * a tap on the card opens that page while it is missing). ▶ first ends the head unit's Radio or
- * Music source, so the two don't play at the same time.
+ * a tap on the card opens that page while it is missing). ▶ first ends the head unit's Radio,
+ * Music or Bluetooth music source, so the two don't play at the same time. The cover comes as a
+ * bitmap in the session metadata, or else as a content/file URI that is loaded in the background.
  */
 public class MediaAppWidgetView extends CarServiceCard {
 
@@ -63,6 +64,8 @@ public class MediaAppWidgetView extends CarServiceCard {
     private boolean sessionsListening;
     private boolean wasPlaying;
     private Bitmap artSource;
+    /** Cover URI being shown or loaded (when the app gives no bitmap). */
+    private String artUri;
 
     private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = this::pick;
 
@@ -235,7 +238,8 @@ public class MediaAppWidgetView extends CarServiceCard {
             return;
         }
         MediaController c = controller;
-        if (currentSource == CarKeys.APP_RADIO || currentSource == CarKeys.APP_MUSIC) {
+        if (currentSource == CarKeys.APP_RADIO || currentSource == CarKeys.APP_MUSIC
+                || currentSource == CarKeys.APP_BT_MUSIC) {
             exitApp(currentSource);
             main.postDelayed(() -> c.getTransportControls().play(), AFTER_EXIT_MS);
         } else {
@@ -337,7 +341,13 @@ public class MediaAppWidgetView extends CarServiceCard {
             setTitle(title);
             setSubtitle(artist != null && album != null ? artist + " · " + album : artist != null ? artist : album);
         }
-        showArt(md == null ? null : firstBitmap(md));
+        Bitmap bm = md == null ? null : firstBitmap(md);
+        if (bm != null || md == null) {
+            clearUriArt();
+            showArt(bm);
+        } else {
+            showArtUri(firstUri(md));
+        }
 
         long duration = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
         PlaybackState st = controller.getPlaybackState();
@@ -367,22 +377,44 @@ public class MediaAppWidgetView extends CarServiceCard {
         return b;
     }
 
+    private static String firstUri(MediaMetadata md) {
+        for (String key : new String[]{MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI,
+                MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI}) {
+            String u = md.getString(key);
+            if (Covers.supported(u)) return u;
+        }
+        return null;
+    }
+
     /** Cover art, scaled down once per bitmap the app hands over. */
     private void showArt(Bitmap b) {
         if (b == artSource) return;
         artSource = b;
-        if (b == null) {
-            setArt(null);
+        setArt(Covers.scale(b, Math.round(160 * density)));
+    }
+
+    /** Drops a cover that came from a URI (showArt only knows bitmaps). */
+    private void clearUriArt() {
+        if (artUri == null) return;
+        artUri = null;
+        artSource = null;
+        setArt(null);
+    }
+
+    /** Cover from a URI, loaded once per URI; the old cover stays until the new one is there. */
+    private void showArtUri(String uri) {
+        if (uri == null) {
+            clearUriArt();
+            showArt(null);
             return;
         }
-        int max = Math.round(160 * density);
-        Bitmap shown = b;
-        if (b.getWidth() > max || b.getHeight() > max) {
-            float s = max / (float) Math.max(b.getWidth(), b.getHeight());
-            shown = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * s)),
-                    Math.max(1, Math.round(b.getHeight() * s)), true);
-        }
-        setArt(shown);
+        if (uri.equals(artUri)) return;
+        artUri = uri;
+        Covers.load(this, uri, Math.round(160 * density), loaded -> {
+            if (!uri.equals(artUri)) return;
+            artSource = null;
+            setArt(loaded);
+        });
     }
 
     private String label(String pkg) {

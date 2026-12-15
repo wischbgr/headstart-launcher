@@ -35,6 +35,8 @@ public final class CarKeys {
     public static final String BT_REMOTE_NAME = "state.bt.remote_name";
     /** String[]: title, artist, ... */
     public static final String BT_AVRCP_INFO = "state.bt.avrcp_info";
+    /** Path of the cover image the BT service saved from the phone (AVRCP cover art), or null. */
+    public static final String BT_ALBUM_ART = "state.bt.album_art";
     /** int: Idle, Playing, Pause, Stop. */
     public static final String BT_A2DP_STATE = "state.bt.a2dp_state";
     public static final String BT_A2DP_PREV = "request.bt.a2dp_prev";

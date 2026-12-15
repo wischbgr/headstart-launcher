@@ -348,11 +348,13 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         float textH = Math.max(0, textBottom - textTop);
         float textLeft = pad;
 
-        // Cover art: a square on the left of the text, if there is room.
-        if (art.getVisibility() != GONE && textH >= 40 * density && (textRight - textLeft) > textH * 2.2f) {
-            artS = (int) textH;
+        // Cover art: a square on the left of the text, as tall as the text area but at most 40 % of
+        // its width (tall cards), centred vertically; left out below 40 dp.
+        float artMax = Math.min(textH, (textRight - textLeft) * 0.4f);
+        if (art.getVisibility() != GONE && artMax >= 40 * density) {
+            artS = (int) artMax;
             artL = (int) textLeft;
-            artT = (int) textTop;
+            artT = (int) (textTop + (textH - artS) / 2f);
             textLeft += artS + 10 * density;
             art.measure(exactly(artS), exactly(artS));
         } else {

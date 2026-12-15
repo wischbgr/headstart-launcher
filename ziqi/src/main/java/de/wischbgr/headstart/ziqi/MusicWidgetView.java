@@ -2,26 +2,14 @@ package de.wischbgr.headstart.ziqi;
 
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.os.Bundle;
 import android.widget.ImageButton;
 
-import java.io.InputStream;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import de.wischbgr.headstart.ziqi.R;
 
 /** Local music player (USB/SD): title, artist, cover, track, progress; prev / play-pause / next. */
 public class MusicWidgetView extends CarServiceCard {
-
-    private static final ExecutorService COVERS = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "music-cover");
-        t.setPriority(Thread.NORM_PRIORITY - 1);
-        return t;
-    });
 
     private String file, title, artist, album;
     private int track, tracks;
@@ -115,29 +103,8 @@ public class MusicWidgetView extends CarServiceCard {
         }
         if (f.equals(coverFile)) return;
         coverFile = f;
-        Context app = getContext().getApplicationContext();
-        int max = Math.round(160 * density);
-        COVERS.execute(() -> {
-            Bitmap bm = null;
-            try (InputStream in = app.getContentResolver().openInputStream(Uri.parse(CarKeys.MEDIA_COVER_URI + f))) {
-                if (in != null) {
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    bm = BitmapFactory.decodeStream(in, null, o);
-                    if (bm != null && (bm.getWidth() > max || bm.getHeight() > max)) {
-                        float s = max / (float) Math.max(bm.getWidth(), bm.getHeight());
-                        Bitmap scaled = Bitmap.createScaledBitmap(bm, Math.round(bm.getWidth() * s),
-                                Math.round(bm.getHeight() * s), true);
-                        if (scaled != bm) bm.recycle();
-                        bm = scaled;
-                    }
-                }
-            } catch (Exception | OutOfMemoryError e) {
-                bm = null;
-            }
-            Bitmap result = bm;
-            post(() -> {
-                if (f.equals(coverFile)) setArt(result);
-            });
+        Covers.load(this, CarKeys.MEDIA_COVER_URI + f, Math.round(160 * density), bm -> {
+            if (f.equals(coverFile)) setArt(bm);
         });
     }
 

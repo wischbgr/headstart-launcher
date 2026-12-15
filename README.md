@@ -58,12 +58,14 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   installed on demand and offered only where the ZiQi carService exists. Each card is a rounded panel in the drawer panel style
   and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
+  Cover art sits left of the text: as tall as the text area, at most 40 % of its width, left out below 40 dp.
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
     `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.
   - **Music** (USB/SD player): title, artist · album, track n/total, progress, cover art (from the player's
     image provider). Controls go to the player by the `android.car.action.MEDIA_CMD` broadcast.
-  - **Bluetooth music**: AVRCP title/artist, phone name; A2DP prev / play-pause / next.
+  - **Bluetooth music**: AVRCP title/artist, phone name, cover (the BT service saves the phone's AVRCP cover
+    to a file and reports its path in `state.bt.album_art`); A2DP prev / play-pause / next.
   - **Bluetooth phone**: connected phone, call state.
   - **GPS**: speed, satellites used/in view, heading, accuracy (Android location). Tap opens GPS Test
     (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
@@ -76,7 +78,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     red), title, artist · album, cover, progress, prev / play-pause / next. A playing app wins, else the last one.
     Needs notification access for Headstart (`.media.MediaListenerService`, which does nothing itself; plugin
     code finds it via `HostMedia.listener()`): until then the card says so and a tap opens Android's
-    Notification access page. ▶ first ends the Radio or Music source (exit_app), then plays after 400 ms.
+    Notification access page. ▶ first ends the Radio, Music or BT music source (exit_app), then plays after
+    400 ms. The cover comes as a bitmap in the session, else from a content/file URI in it (no web URLs: no
+    internet permission).
     Tap opens the app (its session activity). With no session ▶ opens the last used media app.
   - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
     `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
