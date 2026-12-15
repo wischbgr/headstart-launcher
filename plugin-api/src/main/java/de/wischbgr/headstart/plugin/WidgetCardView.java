@@ -94,7 +94,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         art.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
-                if (hero) {
+                if (heroCover) {
                     // Card corners on top; the bottom edge fades out, so no corners there.
                     float r = cornerPx();
                     outline.setRoundRect(0, 0, view.getWidth(), Math.round(view.getHeight() + r), r);
@@ -507,9 +507,12 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     /**
-     * Lets the card use the "hero" layout when it has cover art and is tall enough (height at
-     * least ¾ of the width and 200 dp): the cover across the top, fading out into the panel, the
-     * header in a pill on it, title and subtitle over its lower edge, then progress and controls.
+     * Lets the card use the "hero" layout when it is tall enough (height at least ¾ of the width
+     * and 200 dp): the header at the top left, title and subtitle in a slot of fixed height, then
+     * progress and controls, all in the same places whatever the texts. With cover art, the cover
+     * spans the top, fading out into the panel, the header sits in a pill on it and the texts
+     * over its lower edge. Cards shown in turn (the Audio stack) all allow it, so nothing moves
+     * between them either.
      */
     protected void setHeroArt(boolean allowed) {
         if (heroAllowed == allowed) return;
@@ -784,13 +787,17 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private boolean heroAllowed;
     /** The hero layout is in use (decided in onMeasure). */
     private boolean hero;
+    /** The hero layout with a cover (fading cover, pill, text shadows). */
+    private boolean heroCover;
     private int heroH;
     private int pillL, pillT, pillR, pillB;
 
     /** Measures the hero layout if it applies; false: use the normal one. */
     private boolean measureHero(int w, int h) {
-        boolean use = heroAllowed && art.getVisibility() != GONE
-                && h >= w * 0.75f && h >= 200 * density;
+        // Tall cards that allow it use these positions also without a cover, so the label, texts,
+        // progress and controls sit in the same places on every card of a stack (Audio).
+        boolean cover = art.getVisibility() != GONE;
+        boolean use = heroAllowed && h >= w * 0.75f && h >= 200 * density;
         int n = 0;
         for (ImageButton b : buttons) if (b.getVisibility() != GONE) n++;
         float pad = clamp(w * 0.045f, 8 * density, 24 * density);
@@ -813,21 +820,25 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
                 }
             }
         }
-        if (use != hero) {
-            hero = use;
-            art.setHero(use);
+        hero = use;
+        boolean onCover = use && cover;
+        if (onCover != heroCover) {
+            heroCover = onCover;
+            art.setHero(onCover);
             art.invalidateOutline();
-            int shadow = use ? 0x99000000 : 0;
-            float sr = use ? 4 * density : 0;
-            title.setShadowLayer(sr, 0, use ? density : 0, shadow);
-            subtitle.setShadowLayer(sr, 0, use ? density : 0, shadow);
+            int shadow = onCover ? 0x99000000 : 0;
+            float sr = onCover ? 4 * density : 0;
+            title.setShadowLayer(sr, 0, onCover ? density : 0, shadow);
+            subtitle.setShadowLayer(sr, 0, onCover ? density : 0, shadow);
         }
         if (!use) {
             headerPill.measure(exactly(0), exactly(0));
             return false;
         }
-        heroH = hh;
-        art.measure(exactly(w), exactly(hh));
+        heroH = cover ? hh : 0;
+        art.measure(exactly(cover ? w : 0), exactly(cover ? hh : 0));
+        // The dark pill behind the label is only needed on a cover.
+        if (!cover) headerPill.measure(exactly(0), exactly(0));
 
         // Controls centred in what is left.
         float top = heroTextBottom + 8 * density, bottom = h - pad;
@@ -926,7 +937,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private void layoutHero() {
         art.layout(0, 0, art.getMeasuredWidth(), heroH);
         if (headerShown) {
-            headerPill.layout(pillL, pillT, pillR, pillB);
+            if (heroH > 0) headerPill.layout(pillL, pillT, pillR, pillB);
+            else headerPill.layout(0, 0, 0, 0);
             int iconS = headerIcon.getMeasuredWidth();
             int capH = caption.getMeasuredHeight();
             int rowH = Math.max(iconS, capH);

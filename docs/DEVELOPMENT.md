@@ -60,8 +60,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
   Cover art sits left of the text: as tall as the text area, at most 40 % of its width, left out below 40 dp.
-  Cards may allow the **hero** layout (`setHeroArt(true)`; Media apps, Music and Bluetooth music do): with a cover on a card at
-  least ¾ as high as wide and ≥ 200 dp, the cover spans the top (62 % of the height), cropped from the top (only
+  Cards may allow the **hero** layout (`setHeroArt(true)`; Radio, Media apps, Music and Bluetooth music do). On a card at
+  least ¾ as high as wide and ≥ 200 dp it fixes the positions: label top left, texts in a fixed slot, progress and
+  controls below, also without a cover (then no pill, no shadow), so the Audio stack's cards all line up. With a cover, the cover spans the top (62 % of the height), cropped from the top (only
   its bottom is cut) and its lower half fading to transparent into the panel style; the header sits in a dark pill
   on it, title and subtitle (same sizes as the normal layout: title up to 40 dp, two lines if needed; smaller only
   when the controls would not fit) in a slot of fixed height (two title lines + a subtitle line, texts at its

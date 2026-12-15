@@ -27,6 +27,7 @@ public class RadioWidgetView extends CarServiceCard {
         addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> tune(true));
         setCaption(context.getString(R.string.builtin_radio));
         setTitle("–");
+        setHeroArt(true); // same positions as the other Audio cards on tall cards (no cover here)
     }
 
     private boolean active() {
