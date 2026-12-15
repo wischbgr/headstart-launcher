@@ -145,8 +145,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   press makes it the source (`request.app.enter_app`, which also brings up its screen). Opening Music or Radio
   from the card also switches the source.
 - **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
-  hidden apps, background (solid colour, image with a crop dialog, or **System wallpaper (also live)**),
-  FPS/jank overlay; About: version and a link to the GitHub project (opens the browser). "System wallpaper" makes the launcher window see-through over Android's wallpaper and opens
+  hidden apps, background (solid colour, image with a crop dialog, or **System & Live Wallpaper**),
+  FPS/jank overlay; About: version and Source, a link to the GitHub project (opens the browser). "System & Live Wallpaper" makes the launcher window see-through over Android's wallpaper and opens
   Android's wallpaper chooser (incl. the live wallpaper picker). Page swipes set the wallpaper offsets (parallax),
   taps on empty dashboard space are sent to the wallpaper (`COMMAND_TAP`). Switching into or out of this mode
   recreates the activity: the window surface is only see-through if it is created that way.
