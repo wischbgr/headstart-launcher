@@ -18,10 +18,10 @@ transparency, corners and text colour.
 The **Audio** card stacks Radio, USB music, Bluetooth music and any media app (Spotify, YouTube Music,
 podcasts…). It switches to whatever starts playing.
 
-<img src="docs/images/media-card.png" alt="Media card with cover art" width="300" align="right">
+<img src="docs/images/track-change.gif" alt="Skipping a track: the Door animation, recorded on the head unit" width="300" align="right">
 
 - Cover art across the top of tall cards, fading into the panel
-- Animated track changes: choose **Flip, Turn, Tumble, Zoom, Slide** or **Door**, with parallax between cover and text
+- Animated track changes: choose **Flip, Turn, Tumble, Zoom, Slide** or **Door** (shown here), with parallax between cover and text
 - Prev / play / next control the head unit's audio source correctly; ▶ takes over from the radio
 
 <br clear="right">
