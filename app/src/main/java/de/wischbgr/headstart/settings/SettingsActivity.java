@@ -66,6 +66,8 @@ public class SettingsActivity extends AppCompatActivity {
         row(R.string.grid_rows, () -> String.valueOf(prefs.getGridRows()),
                 v -> numberDialog(R.string.grid_rows, 2, 48, prefs.getGridRows(), false, prefs::setGridRows));
         switchRow(R.string.show_labels, prefs::isShowLabels, prefs::setShowLabels);
+        row(R.string.track_anim, () -> getResources().getStringArray(R.array.track_anims)[prefs.getTrackAnim()],
+                v -> trackAnimDialog());
 
         section(R.string.section_drawer);
         row(R.string.drawer_columns, () -> autoText(prefs.getDrawerCols()),
@@ -232,6 +234,19 @@ public class SettingsActivity extends AppCompatActivity {
                 .setTitle(R.string.drawer_style)
                 .setSingleChoiceItems(labels, checked, (d, which) -> {
                     prefs.setDrawerStyle(STYLES[which]);
+                    refreshAll();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Order of R.array.track_anims = the HostStyle.TRACK_* values. */
+    private void trackAnimDialog() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.track_anim)
+                .setSingleChoiceItems(getResources().getStringArray(R.array.track_anims), prefs.getTrackAnim(), (d, which) -> {
+                    prefs.setTrackAnim(which);
                     refreshAll();
                     d.dismiss();
                 })

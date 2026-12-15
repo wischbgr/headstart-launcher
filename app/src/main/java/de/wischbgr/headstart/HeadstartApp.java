@@ -22,6 +22,7 @@ public class HeadstartApp extends Application {
         instance = this;
         prefs = new Prefs(this);
         HostStyle.setPanelColorProvider(this::panelColor);
+        HostStyle.setTrackAnimationProvider(prefs::getTrackAnim);
         dashboard = new DashboardStore(this);
         dashboard.load(prefs.getGridCols(), prefs.getGridRows());
         apps = new AppRepository(this);

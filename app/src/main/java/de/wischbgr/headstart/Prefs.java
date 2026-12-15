@@ -23,6 +23,8 @@ public final class Prefs {
     public static final String K_HIDDEN = "hidden_apps";
     public static final String K_SHOW_FPS = "show_fps";
     public static final String K_DRAWER_STYLE = "drawer_style";
+    /** HostStyle.TRACK_* animation of media card covers on a track change. */
+    public static final String K_TRACK_ANIM = "track_anim";
 
     /** App drawer panel styles. */
     public static final String STYLE_DARK = "dark";
@@ -152,5 +154,13 @@ public final class Prefs {
 
     public static File backgroundFile(Context context) {
         return new File(context.getFilesDir(), "background.jpg");
+    }
+
+    public int getTrackAnim() {
+        return sp.getInt(K_TRACK_ANIM, de.wischbgr.headstart.plugin.HostStyle.TRACK_FLIP_OVER);
+    }
+
+    public void setTrackAnim(int v) {
+        sp.edit().putInt(K_TRACK_ANIM, v).apply();
     }
 }

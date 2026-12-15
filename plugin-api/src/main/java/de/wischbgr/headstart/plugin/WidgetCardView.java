@@ -247,23 +247,96 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         skipBackAt = android.os.SystemClock.uptimeMillis();
     }
 
+    /**
+     * Out: the old cover leaves (turning, shrinking or sliding, by the chosen animation) while it
+     * fades away; at the half-way point it becomes the new cover, which comes in the opposite way
+     * while fading in. "dir" is -1 after the card's ⏮, so the motion runs backwards.
+     */
     private void startFlip() {
         if (!flipWaiting) return;
         flipWaiting = false;
         flipFirstHalf = true;
-        float sign = flipBackwards ? 1f : -1f;
-        art.animate().rotationY(90 * sign).alpha(0f).setDuration(FLIP_OUT_MS)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator())
-                .withEndAction(() -> {
-                    flipFirstHalf = false;
-                    if (hasPendingArt) applyArt(pendingArt);
-                    hasPendingArt = false;
-                    pendingArt = null;
-                    art.setRotationY(-90 * sign);
-                    art.animate().rotationY(0).alpha(1f).setDuration(FLIP_IN_MS)
-                            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                    fadeTextIn(0);
-                }).start();
+        int kind = HostStyle.trackAnimation();
+        float dir = flipBackwards ? -1f : 1f;
+        float w = art.getWidth();
+        android.view.ViewPropertyAnimator out = art.animate().alpha(kind == HostStyle.TRACK_NONE ? 1f : 0f)
+                .setDuration(kind == HostStyle.TRACK_NONE ? 0 : FLIP_OUT_MS)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator());
+        switch (kind) {
+            case HostStyle.TRACK_FLIP_SIDEWAYS:
+                out.rotationY(-90 * dir);
+                break;
+            case HostStyle.TRACK_TUMBLE:
+                out.rotationX(70 * dir).rotationY(-70 * dir).scaleX(0.85f).scaleY(0.85f);
+                break;
+            case HostStyle.TRACK_ZOOM:
+                out.scaleX(0.8f).scaleY(0.8f);
+                break;
+            case HostStyle.TRACK_SLIDE:
+                out.translationX(-w * 0.35f * dir);
+                break;
+            case HostStyle.TRACK_SWING:
+                art.setPivotX(dir > 0 ? 0 : w); // hinge on the left (⏮: on the right)
+                out.rotationY(80 * dir);
+                break;
+            case HostStyle.TRACK_NONE:
+                break;
+            default: // TRACK_FLIP_OVER: around the horizontal axis, top away first
+                out.rotationX(90 * dir);
+                break;
+        }
+        out.withEndAction(() -> {
+            flipFirstHalf = false;
+            if (hasPendingArt) applyArt(pendingArt);
+            hasPendingArt = false;
+            pendingArt = null;
+            resetArtTransform();
+            if (kind == HostStyle.TRACK_NONE) {
+                fadeTextIn(0);
+                return;
+            }
+            art.setAlpha(0f);
+            switch (kind) {
+                case HostStyle.TRACK_FLIP_SIDEWAYS:
+                    art.setRotationY(90 * dir);
+                    break;
+                case HostStyle.TRACK_TUMBLE:
+                    art.setRotationX(-70 * dir);
+                    art.setRotationY(70 * dir);
+                    art.setScaleX(0.85f);
+                    art.setScaleY(0.85f);
+                    break;
+                case HostStyle.TRACK_ZOOM:
+                    art.setScaleX(1.12f);
+                    art.setScaleY(1.12f);
+                    break;
+                case HostStyle.TRACK_SLIDE:
+                    art.setTranslationX(art.getWidth() * 0.35f * dir);
+                    break;
+                case HostStyle.TRACK_SWING:
+                    art.setPivotX(dir > 0 ? art.getWidth() : 0); // comes in on the other hinge
+                    art.setRotationY(-80 * dir);
+                    break;
+                default:
+                    art.setRotationX(-90 * dir);
+                    break;
+            }
+            art.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
+                    .setDuration(FLIP_IN_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .withEndAction(art::resetPivot).start();
+            fadeTextIn(0);
+        }).start();
+    }
+
+    private void resetArtTransform() {
+        art.setRotationX(0);
+        art.setRotationY(0);
+        art.setScaleX(1f);
+        art.setScaleY(1f);
+        art.setTranslationX(0);
+        art.setAlpha(1f);
+        art.resetPivot();
     }
 
     private void fadeTextIn(long delay) {
@@ -277,8 +350,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private void finishFlip() {
         removeCallbacks(flipTimeout);
         art.animate().cancel();
-        art.setRotationY(0);
-        art.setAlpha(1f);
+        resetArtTransform();
         boolean apply = hasPendingArt;
         Bitmap bm = pendingArt;
         flipWaiting = false;
