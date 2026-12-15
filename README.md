@@ -57,6 +57,13 @@ service exists.
 
 Requirements: Android 10 or newer. It is designed for landscape head units around 1600×600, but runs on any device.
 
+Download the APKs from the [latest release](https://github.com/wischbgr/headstart-launcher/releases/latest):
+`headstart-<version>.apk`, and on ZiQi head units also `headstart-ziqi-plugin-<version>.apk` (the plugin only
+loads into a Headstart signed with the same key, so take both from the same release). Install them, then pick
+Headstart as the home app.
+
+Or build it yourself:
+
 ```sh
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
