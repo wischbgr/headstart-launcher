@@ -71,7 +71,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   (`HostStyle.trackAnimation()`): flip over the horizontal axis (default), flip sideways, tumble (both axes,
   shrinking), zoom (shrinks out, new one settles from slightly larger), slide, swing like a door on a side hinge,
   or none (instant cover, text still fades; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
-  text fades. It turns the other way within 3 s of the card's ⏮ (`noteSkipBack`).
+  text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
+  the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
+  app), else forwards; a second change within 1.2 s (metadata arriving in pieces) keeps the first one's direction.
+  Each decision is logged (`adb logcat -s HeadstartCard`).
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
     `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.

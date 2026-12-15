@@ -34,7 +34,9 @@ public class BtMusicWidgetView extends CarServiceCard {
             enterApp(CarKeys.APP_BT_MUSIC);
             return;
         }
-        if (CarKeys.BT_A2DP_PREV.equals(req)) noteSkipBack();
+        if (CarKeys.BT_A2DP_PREV.equals(req) || CarKeys.BT_A2DP_NEXT.equals(req)) {
+            noteSkip(CarKeys.BT_A2DP_PREV.equals(req));
+        }
         CarLink.get().requestOneway(req, null);
     }
 

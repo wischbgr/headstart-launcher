@@ -211,9 +211,14 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     // ------------------------------------------------------------------ track change: cover flip
 
     /** Out: turn to the edge while fading away; in: the new cover turns back while fading in. */
-    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 260, FLIP_IN_MS = 320, BACK_WINDOW_MS = 3000;
-    private Object trackId;
-    private long skipBackAt;
+    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 260, FLIP_IN_MS = 320;
+    /** A ⏮/⏭ press on the card counts for the next track change within this time. */
+    private static final long PRESS_WINDOW_MS = 4000;
+    /** Changes this close together (metadata arriving in pieces) keep the first one's direction. */
+    private static final long BURST_MS = 1200;
+    private Object trackId, previousTrackId;
+    private long pressAt = -PRESS_WINDOW_MS, lastChangeAt = -BURST_MS;
+    private boolean pressBack;
     private boolean flipWaiting, flipFirstHalf, flipBackwards, hasPendingArt;
     private Bitmap pendingArt;
     private final Runnable flipTimeout = this::startFlip;
@@ -223,14 +228,38 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
      * card is visible, the cover flips over to the new one (it waits up to 450 ms for a cover that
      * is still loading) and title and subtitle fade back in; without a cover only the text fades.
      * Call it before setting the new track's texts and cover. null = nothing playing (no change).
+     * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
+     * otherwise backwards when the new track is the one played before (⏮ on the steering wheel,
+     * phone or app); otherwise forwards. A second change right after one (metadata arriving in
+     * pieces) keeps that one's direction.
      */
     protected void setTrackId(Object id) {
-        if (id == null) return;
-        boolean changed = trackId != null && !id.equals(trackId);
+        if (id == null || id.equals(trackId)) return;
+        Object before = trackId;
         trackId = id;
-        if (!changed || !isShown() || getWindowToken() == null) return;
+        if (before == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean burst = now - lastChangeAt < BURST_MS;
+        lastChangeAt = now;
+        String why;
+        if (burst) {
+            why = "burst";
+            // flipBackwards stays; "before" was only a partial id, keep the real previous track
+        } else {
+            boolean pressed = now - pressAt < PRESS_WINDOW_MS;
+            if (pressed) {
+                flipBackwards = pressBack;
+                pressAt = -PRESS_WINDOW_MS; // used up
+                why = "press";
+            } else {
+                flipBackwards = id.equals(previousTrackId);
+                why = flipBackwards ? "history" : "default";
+            }
+            previousTrackId = before;
+        }
+        android.util.Log.d("HeadstartCard", "track change " + (flipBackwards ? "back" : "forward") + " (" + why + ")");
+        if (!isShown() || getWindowToken() == null) return;
         finishFlip();
-        flipBackwards = android.os.SystemClock.uptimeMillis() - skipBackAt < BACK_WINDOW_MS;
         title.setAlpha(0f);
         subtitle.setAlpha(0f);
         if (art.getVisibility() == VISIBLE) {
@@ -242,9 +271,15 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
     }
 
-    /** The card's ⏮ was pressed: the next track change flips the other way. */
+    /** The card's ⏮ (back = true) or ⏭ was pressed: the change it causes runs that way. */
+    protected void noteSkip(boolean back) {
+        pressBack = back;
+        pressAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    /** Same as {@code noteSkip(true)}. */
     protected void noteSkipBack() {
-        skipBackAt = android.os.SystemClock.uptimeMillis();
+        noteSkip(true);
     }
 
     /**

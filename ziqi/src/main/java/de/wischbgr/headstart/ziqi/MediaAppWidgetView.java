@@ -102,12 +102,14 @@ public class MediaAppWidgetView extends CarServiceCard {
         listener = HostMedia.listener(context);
         addButton(R.drawable.ic_car_prev, R.string.car_prev, false, () -> {
             if (controller == null) return;
-            noteSkipBack();
+            noteSkip(true);
             controller.getTransportControls().skipToPrevious();
         });
         play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, this::playPause);
         addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> {
-            if (controller != null) controller.getTransportControls().skipToNext();
+            if (controller == null) return;
+            noteSkip(false);
+            controller.getTransportControls().skipToNext();
         });
         setCaption(context.getString(R.string.media_apps));
         setHeroArt(true);

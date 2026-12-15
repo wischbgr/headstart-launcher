@@ -38,7 +38,7 @@ public class MusicWidgetView extends CarServiceCard {
             enterApp(CarKeys.APP_MUSIC);
             return;
         }
-        if ("prev".equals(cmd)) noteSkipBack();
+        if ("prev".equals(cmd) || "next".equals(cmd)) noteSkip("prev".equals(cmd));
         getContext().sendBroadcast(new Intent(CarKeys.ACTION_MEDIA_CMD).putExtra("cmd", cmd));
     }
 
