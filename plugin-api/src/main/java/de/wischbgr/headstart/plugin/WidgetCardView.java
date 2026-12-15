@@ -232,16 +232,23 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
      * Call it before setting the new track's texts and cover. null = nothing playing (no change).
      * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
      * otherwise backwards when the new track is the one played before (⏮ on the steering wheel,
-     * phone or app); otherwise forwards. A second change right after one (metadata arriving in
-     * pieces) keeps that one's direction.
+     * phone or app); otherwise forwards. A second change within 1.2 s without a new press
+     * (metadata arriving in pieces) keeps that one's direction and does not restart the animation;
+     * a new press always starts a new one (quick skipping).
      */
     protected void setTrackId(Object id) {
         if (id == null || id.equals(trackId)) return;
         Object before = trackId;
+        Object prevSeen = previousTrackId;
         trackId = id;
         if (before == null) return;
         long now = android.os.SystemClock.uptimeMillis();
-        boolean burst = now - lastChangeAt < BURST_MS;
+        // A ⏮/⏭ press since the last change makes this a new change of its own, however soon
+        // after the last one it comes (quick skipping): the running animation ends and a new one
+        // starts in the press's direction. Only without a press is a quick second change taken as
+        // the same change arriving in pieces.
+        boolean freshPress = pressAt > lastChangeAt && now - pressAt < PRESS_WINDOW_MS;
+        boolean burst = !freshPress && now - lastChangeAt < BURST_MS;
         lastChangeAt = now;
         String why;
         if (burst) {
@@ -259,7 +266,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             }
             previousTrackId = before;
         }
-        android.util.Log.d("HeadstartCard", "track change " + (flipBackwards ? "back" : "forward") + " (" + why + ")");
+        android.util.Log.d("HeadstartCard", getClass().getSimpleName() + " track change "
+                + (flipBackwards ? "back" : "forward") + " (" + why + "): [" + oneLine(before) + "] -> ["
+                + oneLine(id) + "] previous [" + oneLine(prevSeen) + "] shown " + isShown());
         if (!isShown() || getWindowToken() == null) return;
         if (burst && flipRunning) return; // more of the same change: the running animation carries on
         finishFlip();
@@ -277,6 +286,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /** The card's ⏮ (back = true) or ⏭ was pressed: the change it causes runs that way. */
     protected void noteSkip(boolean back) {
+        Log.d("HeadstartCard", getClass().getSimpleName() + " press " + (back ? "prev" : "next"));
         pressBack = back;
         pressAt = android.os.SystemClock.uptimeMillis();
     }
@@ -300,6 +310,10 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
                     + " vis " + art.getVisibility() + " " + art.getWidth() + "x" + art.getHeight()
                     + " layer " + art.getLayerType() + " clip " + art.getClipToOutline()), ms);
         }
+    }
+
+    private static String oneLine(Object o) {
+        return o == null ? "-" : String.valueOf(o).replace('\n', '|');
     }
 
     /** Same as {@code noteSkip(true)}. */

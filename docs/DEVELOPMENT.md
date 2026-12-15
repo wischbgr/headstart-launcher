@@ -78,7 +78,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   or None (instant cover, text still fades; waits up to 900 ms for a cover still loading; Media apps hands on a new track's cover even if it is the same picture) and title/subtitle fade back in; without a cover only the
   text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
   the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
-  app), else forwards; a second change within 1.2 s (metadata arriving in pieces) keeps the first one's direction.
+  app), else forwards; a second change within 1.2 s without a new press (metadata arriving in pieces) keeps the first one's
+  direction; a new press always starts a new animation (quick skipping ends the running one).
   Each decision is logged (`adb logcat -s HeadstartCard`).
   While the cover turns, its clipping to the rounded outline is off: on the ZQ9109's PowerVR GPU a view clipped
   to its outline is not drawn while it has a 3D rotation (it vanished for the whole turn).
