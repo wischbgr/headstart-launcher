@@ -20,8 +20,9 @@ import de.wischbgr.headstart.R;
 import de.wischbgr.headstart.plugin.WidgetCardView;
 
 /**
- * GPS: speed, satellites (used / in view), heading and accuracy, from Android's location
- * service. Needs the location permission: without it the card asks for it on tap.
+ * GPS status: fix accuracy and satellites (used / in view), from Android's location service.
+ * Speed and heading have their own widgets. Needs the location permission: without it the card
+ * asks for it on tap.
  */
 public class GpsWidgetView extends WidgetCardView {
 
@@ -33,7 +34,6 @@ public class GpsWidgetView extends WidgetCardView {
     private static final int YELLOW = 0xFFFFEE58;
     private static final int GREEN = 0xFF66BB6A;
     private static final float GOOD_ACCURACY_M = 10f;
-    private static final String[] DIRS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     private final LocationManager lm;
     private boolean listening;
@@ -187,16 +187,11 @@ public class GpsWidgetView extends WidgetCardView {
         boolean fresh = last != null && SystemClock.elapsedRealtime() - lastFixAt < 5000;
         String sats = c.getString(R.string.car_gps_sats, used, inView);
         if (fresh) {
-            float kmh = last.hasSpeed() ? last.getSpeed() * 3.6f : 0f;
-            setTitle(String.format(Locale.getDefault(), "%.0f km/h", kmh));
-            String sub = sats;
-            if (last.hasBearing() && kmh >= 3) {
-                int deg = Math.round(last.getBearing()) % 360;
-                sub += " · " + DIRS[Math.round(deg / 45f) % 8] + " " + deg + "°";
-            }
-            setSubtitle(sub);
-            setCaption(c.getString(R.string.builtin_gps)
-                    + (last.hasAccuracy() ? String.format(Locale.ROOT, " · ±%.0f m", last.getAccuracy()) : ""));
+            setTitle(last.hasAccuracy()
+                    ? String.format(Locale.getDefault(), "±%.0f m", last.getAccuracy())
+                    : c.getString(R.string.car_gps_fix));
+            setSubtitle(sats);
+            setCaption(c.getString(R.string.builtin_gps));
             boolean good = last.hasAccuracy() && last.getAccuracy() <= GOOD_ACCURACY_M;
             setHeaderColor(good ? GREEN : YELLOW, true);
         } else {

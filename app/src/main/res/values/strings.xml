@@ -118,6 +118,7 @@
     <string name="car_gps_tap_to_allow">Tap to allow</string>
     <string name="car_gps_off">GPS is off</string>
     <string name="car_gps_no_fix">No fix</string>
+    <string name="car_gps_fix">Fix</string>
     <string name="car_gps_sats">%1$d/%2$d satellites</string>
     <string name="builtin_speed">Speed</string>
     <string name="builtin_altitude">Altitude</string>

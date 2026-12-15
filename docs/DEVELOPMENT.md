@@ -95,7 +95,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - **Bluetooth music**: AVRCP title/artist, phone name, cover (the BT service saves the phone's AVRCP cover
     to a file and reports its path in `state.bt.album_art`); A2DP prev / play-pause / next.
   - **Bluetooth phone**: connected phone, call state.
-  - **GPS**: speed, satellites used/in view, heading, accuracy (Android location). Tap opens GPS Test
+  - **GPS**: fix accuracy (±m) and satellites used/in view (Android location); speed and heading are separate
+    widgets. Tap opens GPS Test
     (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
   - **Audio** (super widget): the Radio, Music, Bluetooth music and Media apps cards stacked; swipe up/down to
     switch (wraps around, dots on the right edge). It follows the audio source: when the head unit's source
