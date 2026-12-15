@@ -33,7 +33,7 @@ public class GpsWidgetView extends WidgetCardView {
     private static final int ORANGE = 0xFFFFA726;
     private static final int YELLOW = 0xFFFFEE58;
     private static final int GREEN = 0xFF66BB6A;
-    private static final float GOOD_ACCURACY_M = 10f;
+    private static final float GOOD_ACCURACY_M = 5f;
 
     private final LocationManager lm;
     private boolean listening;

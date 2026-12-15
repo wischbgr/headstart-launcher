@@ -116,7 +116,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 
   Header icons are coloured: Radio orange, Music purple, Bluetooth blue (the phone turns green during a call),
   Tyre pressure cyan (red on a warning). The GPS icon and "GPS" show the state: red = no satellites or GPS off,
-  orange = no fix, yellow = fix worse than ±10 m, green = good fix.
+  orange = no fix, yellow = fix worse than ±5 m, green = ±5 m or better.
 
 - **Driving widgets** (built in, Android location, no head unit service needed): **Speed** (km/h in a
   240° arc gauge, 0–200), **Altitude** (metres above sea level from the NMEA GGA sentence, else the GPS
