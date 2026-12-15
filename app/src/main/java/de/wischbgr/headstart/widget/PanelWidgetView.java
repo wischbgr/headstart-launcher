@@ -167,11 +167,14 @@ abstract class PanelWidgetView extends View implements StyleableWidget {
         c.drawText(value, x, baseline, valuePaint);
         if (!unit.isEmpty()) c.drawText(unit, x + vw + px * 0.12f, baseline, smallPaint);
         if (line != null) {
-            // The line may be wider than the number: it can use the whole body, then gets "…".
+            // The line may be wider than the number: it can use the body's width where nothing else
+            // is drawn beside the area (e.g. not over Mobile data's bars), then gets "…".
             smallPaint.setTextSize(linePx);
-            CharSequence fit = TextUtils.ellipsize(line, smallPaint, body.width(), TextUtils.TruncateAt.END);
+            float minX = area.left > body.left + 1 ? area.left : body.left;
+            float maxX = area.right < body.right - 1 ? area.right : body.right;
+            CharSequence fit = TextUtils.ellipsize(line, smallPaint, maxX - minX, TextUtils.TruncateAt.END);
             float lw = smallPaint.measureText(fit, 0, fit.length());
-            float lx = clamp(area.centerX() - lw / 2f, body.left, Math.max(body.left, body.right - lw));
+            float lx = clamp(area.centerX() - lw / 2f, minX, Math.max(minX, maxX - lw));
             c.drawText(fit, 0, fit.length(), lx, baseline + px * 0.12f + linePx, smallPaint);
         }
     }
