@@ -776,24 +776,32 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         pillB = (int) (headerTop + rowH + padY);
         headerPill.measure(exactly(headerShown ? pillR - pillL : 0), exactly(headerShown ? pillB - pillT : 0));
 
-        // Title and subtitle, sized like the normal layout.
+        // Title and subtitle, sized like the normal layout, in a slot of fixed height: room for a
+        // two-line title and a subtitle line at the nominal sizes, whatever the texts are, so the
+        // progress bar and the controls below never move with the track. The texts sit at the
+        // slot's bottom (a one-line title just above the subtitle).
+        float titleSlot = lineHeight(title, titlePx, 2), subSlot = lineHeight(subtitle, subPx, 1);
+        float slotH = titleSlot + gap + subSlot;
+        float minTop = headerShown ? pillB + 6 * density : pad;
+        float slotTop = Math.max(Math.max(hh - slotH * 0.8f, hh * 0.45f), minTop);
+        float slotBottom = slotTop + slotH;
+
         subPx = fit(subtitle, subPx, tw, 0.6f, 10 * density);
         setPx(subtitle, subPx);
         subShown = subtitle.length() > 0;
         subtitle.measure(exactly(subShown ? tw : 0), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        float px = fitTitle(titlePx, tw, titlePx * 2.6f);
+        float px = fitTitle(titlePx, tw, titleSlot);
         setPx(title, px);
         if (title.getMaxLines() != titleLines) title.setMaxLines(titleLines);
         title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 
-        float block = title.getMeasuredHeight() + (subShown ? gap + subtitle.getMeasuredHeight() : 0);
-        float minTop = headerShown ? pillB + 6 * density : pad;
-        titleTop = (int) Math.max(Math.max(hh - block * 0.8f, hh * 0.45f), minTop);
-        float y = titleTop + title.getMeasuredHeight();
+        float textBottom = slotBottom;
         if (subShown) {
-            subTop = (int) (y + gap);
-            y = subTop + subtitle.getMeasuredHeight();
+            subTop = (int) (slotBottom - subtitle.getMeasuredHeight());
+            textBottom = subTop - gap;
         }
+        titleTop = (int) Math.max(textBottom - title.getMeasuredHeight(), slotTop);
+        float y = slotBottom;
         if (showProgress) {
             y += 3 * gap;
             progressRect.set(textL, y, textR, y + progH);
@@ -802,6 +810,16 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             progressRect.setEmpty();
         }
         heroTextBottom = y;
+    }
+
+    /** Height of n lines of a text view's font at a size, as its measure would give it. */
+    private float lineHeight(TextView tv, float px, int lines) {
+        measurePaint.set(tv.getPaint());
+        measurePaint.setTextSize(px);
+        Paint.FontMetrics fm = measurePaint.getFontMetrics();
+        float h = lines * (fm.descent - fm.ascent);
+        if (tv.getIncludeFontPadding()) h += (fm.ascent - fm.top) + (fm.bottom - fm.descent);
+        return h;
     }
 
     private void layoutHero() {

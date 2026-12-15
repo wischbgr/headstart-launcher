@@ -63,7 +63,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   least ¾ as high as wide and ≥ 200 dp, the cover spans the top (62 % of the height), cropped from the top (only
   its bottom is cut) and its lower half fading to transparent into the panel style; the header sits in a dark pill
   on it, title and subtitle (same sizes as the normal layout: title up to 40 dp, two lines if needed; smaller only
-  when the controls would not fit) with a soft shadow over its lower edge, then progress and the controls centred
+  when the controls would not fit) in a slot of fixed height (two title lines + a subtitle line, texts at its
+  bottom), so progress and controls stay put whatever the track, with a soft shadow over its lower edge, then progress and the controls centred
   below. Otherwise the normal layout.
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
   title + artist); when it changes on a visible card the cover leaves while fading away (260 ms), then the
