@@ -5,11 +5,15 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.ImageButton;
 
+import java.util.List;
 
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 import de.wischbgr.headstart.ziqi.R;
 
 /** Local music player (USB/SD): title, artist, cover, track, progress; prev / play-pause / next. */
-public class MusicWidgetView extends CarServiceCard {
+public class MusicWidgetView extends CarServiceCard implements ConfigurableWidget {
 
     private String file, title, artist, album;
     private int track, tracks;
@@ -40,6 +44,17 @@ public class MusicWidgetView extends CarServiceCard {
         }
         if ("prev".equals(cmd) || "next".equals(cmd)) noteSkip("prev".equals(cmd));
         getContext().sendBroadcast(new Intent(CarKeys.ACTION_MEDIA_CMD).putExtra("cmd", cmd));
+    }
+
+    /** Animation, cover and progress bar, see {@link CarServiceCard#mediaSettings}. */
+    @Override
+    public List<WidgetSetting> settings() {
+        return mediaSettings(getContext());
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        applyMediaSettings(values);
     }
 
     @Override

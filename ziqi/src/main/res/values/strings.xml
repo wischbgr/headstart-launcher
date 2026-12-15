@@ -26,4 +26,34 @@
     <string name="media_apps">Media apps</string>
     <string name="media_access_needed">Notification access needed</string>
     <string name="media_access_hint">Tap, then switch on Headstart</string>
+    <string name="set_animation">Animation</string>
+    <string-array name="set_animations">
+        <item>Flip</item>
+        <item>Turn</item>
+        <item>Tumble</item>
+        <item>Zoom</item>
+        <item>Slide</item>
+        <item>Door</item>
+        <item>None</item>
+    </string-array>
+    <string name="set_cover">Cover</string>
+    <string name="set_progress">Progress</string>
+    <string name="set_tuner">Tuner bar</string>
+    <string name="set_media_app">App</string>
+    <string name="set_media_app_any">Any</string>
+    <string name="set_bt_short">No phone</string>
+    <string name="set_bt_short_full">Full</string>
+    <string name="set_bt_short_short">Short</string>
+    <string name="bt_no_phone">No phone</string>
+    <string name="set_follow">Follow source</string>
+    <string name="set_card_media">Media apps</string>
+    <string name="set_unit_pressure">Pressure</string>
+    <string name="set_as_sent">As sent</string>
+    <string name="set_temperature">Temperature</string>
+    <string name="set_temp_unit">Temp. unit</string>
+    <string name="set_low">Low warning</string>
+    <string name="set_high">High warning</string>
+    <string name="set_off">Off</string>
+    <string name="tpms_low">Low pressure</string>
+    <string name="tpms_high">High pressure</string>
 </resources>

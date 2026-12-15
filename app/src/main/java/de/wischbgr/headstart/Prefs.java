@@ -24,7 +24,8 @@ public final class Prefs {
     public static final String K_SHOW_FPS = "show_fps";
     public static final String K_DRAWER_STYLE = "drawer_style";
     /** HostStyle.TRACK_* animation of media card covers on a track change. */
-    public static final String K_TRACK_ANIM = "track_anim";
+    /** Removed setting (now per widget), read once by HeadstartApp to move it. */
+    private static final String K_TRACK_ANIM = "track_anim";
 
     /** App drawer panel styles. */
     public static final String STYLE_DARK = "dark";
@@ -156,11 +157,14 @@ public final class Prefs {
         return new File(context.getFilesDir(), "background.jpg");
     }
 
-    public int getTrackAnim() {
-        return sp.getInt(K_TRACK_ANIM, de.wischbgr.headstart.plugin.HostStyle.TRACK_FLIP_OVER);
-    }
-
-    public void setTrackAnim(int v) {
-        sp.edit().putInt(K_TRACK_ANIM, v).apply();
+    /**
+     * The old global track change animation (now a widget setting), removed from the preferences:
+     * a HostStyle.TRACK_* value, or -1 if it was never set (or has been moved already).
+     */
+    public int takeOldTrackAnim() {
+        if (!sp.contains(K_TRACK_ANIM)) return -1;
+        int v = sp.getInt(K_TRACK_ANIM, -1);
+        sp.edit().remove(K_TRACK_ANIM).apply();
+        return v;
     }
 }

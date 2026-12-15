@@ -27,10 +27,23 @@ public final class WidgetSetting {
     /** {@link #TYPE_SLIDER}: range, step and default, and the unit shown after the number (may be empty). */
     public final int min, max, step, defaultNumber;
     public final String unit;
+    /** {@link #TYPE_SLIDER}: the value is shown divided by 10^decimals, see {@link #decimals(int)}. */
+    public final int decimals;
+    /** {@link #TYPE_SLIDER}: a value shown as a word instead of a number, see {@link #offAt}; else null. */
+    public final Integer offValue;
+    public final CharSequence offName;
 
     private WidgetSetting(int type, String key, CharSequence label, boolean defaultOn,
                           String[] values, CharSequence[] names, String defaultValue,
                           int min, int max, int step, int defaultNumber, String unit) {
+        this(type, key, label, defaultOn, values, names, defaultValue, min, max, step, defaultNumber, unit,
+                0, null, null);
+    }
+
+    private WidgetSetting(int type, String key, CharSequence label, boolean defaultOn,
+                          String[] values, CharSequence[] names, String defaultValue,
+                          int min, int max, int step, int defaultNumber, String unit,
+                          int decimals, Integer offValue, CharSequence offName) {
         if (key == null || key.isEmpty()) throw new IllegalArgumentException("setting without key");
         this.type = type;
         this.key = key;
@@ -44,6 +57,9 @@ public final class WidgetSetting {
         this.step = step;
         this.defaultNumber = defaultNumber;
         this.unit = unit;
+        this.decimals = decimals;
+        this.offValue = offValue;
+        this.offName = offName;
     }
 
     /** A switch. */
@@ -73,6 +89,35 @@ public final class WidgetSetting {
         if (max <= min || step <= 0) throw new IllegalArgumentException(key + ": bad range");
         return new WidgetSetting(TYPE_SLIDER, key, label, false, null, null, null, min, max, step, defaultNumber,
                 unit != null ? unit : "");
+    }
+
+    /**
+     * Slider: show the value with this many decimals, e.g. 1 shows 22 as "2.2" (the value saved and
+     * handed to the widget stays the whole number 22).
+     */
+    public WidgetSetting decimals(int decimals) {
+        requireSlider();
+        return new WidgetSetting(type, key, label, defaultOn, values, names, defaultValue, min, max, step,
+                defaultNumber, unit, decimals, offValue, offName);
+    }
+
+    /** Slider: this value (usually min or max) is shown as {@code name}, e.g. "Off", instead of a number. */
+    public WidgetSetting offAt(int value, CharSequence name) {
+        requireSlider();
+        return new WidgetSetting(type, key, label, defaultOn, values, names, defaultValue, min, max, step,
+                defaultNumber, unit, decimals, value, name);
+    }
+
+    private void requireSlider() {
+        if (type != TYPE_SLIDER) throw new IllegalStateException(key + " is not a slider");
+    }
+
+    /** How a slider shows a value: the off name, or the number with its decimals and unit. */
+    public String format(int value) {
+        if (offValue != null && offValue == value) return String.valueOf(offName);
+        if (decimals <= 0) return value + unit;
+        return String.format(java.util.Locale.getDefault(), "%." + decimals + "f", value / Math.pow(10, decimals))
+                + unit;
     }
 
     /** Whether a saved value is valid for this setting (wrong type, unknown option or out of range: no). */

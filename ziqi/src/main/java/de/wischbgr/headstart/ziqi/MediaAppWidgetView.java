@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -19,11 +20,15 @@ import android.provider.Settings;
 import android.util.Log;
 import android.widget.ImageButton;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
 import de.wischbgr.headstart.plugin.HostMedia;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 
 /**
  * "Media apps" card of the Audio stack: the media session of whichever app plays (Spotify,
@@ -33,7 +38,10 @@ import de.wischbgr.headstart.plugin.HostMedia;
  * Music or Bluetooth music source, so the two don't play at the same time. The cover comes as a
  * bitmap in the session metadata, or else as a content/file URI that is loaded in the background.
  */
-public class MediaAppWidgetView extends CarServiceCard {
+public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWidget {
+
+    static final String K_APP = "media_app";
+    private static final String ANY = "any";
 
     private static final String TAG = "MediaAppCard";
     private static final int TINT = 0xFFEC407A;
@@ -67,6 +75,8 @@ public class MediaAppWidgetView extends CarServiceCard {
     private String lastTrackId;
     /** Cover URI being shown or loaded (when the app gives no bitmap). */
     private String artUri;
+    /** Setting: the only app this card follows, or null for any. */
+    private String onlyPackage;
 
     private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = this::pick;
 
@@ -114,6 +124,53 @@ public class MediaAppWidgetView extends CarServiceCard {
         });
         setCaption(context.getString(R.string.media_apps));
         setHeroArt(true);
+    }
+
+    @Override
+    public List<WidgetSetting> settings() {
+        List<WidgetSetting> list = mediaSettings(getContext());
+        list.add(appSetting(getContext()));
+        return list;
+    }
+
+    /**
+     * Any app, or one of the installed apps with a media browser service (Spotify, YouTube Music,
+     * podcast apps, …), by name.
+     */
+    static WidgetSetting appSetting(Context c) {
+        PackageManager pm = c.getPackageManager();
+        java.util.TreeMap<String, String> apps = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ResolveInfo ri : pm.queryIntentServices(new Intent("android.media.browse.MediaBrowserService"), 0)) {
+            String pkg = ri.serviceInfo.packageName;
+            if (isOwnPlayer(pkg, c)) continue;
+            apps.put(String.valueOf(ri.serviceInfo.applicationInfo.loadLabel(pm)), pkg);
+        }
+        List<String> values = new ArrayList<>();
+        List<CharSequence> names = new ArrayList<>();
+        values.add(ANY);
+        names.add(c.getText(R.string.set_media_app_any));
+        for (Map.Entry<String, String> e : apps.entrySet()) {
+            if (values.contains(e.getValue())) continue;
+            values.add(e.getValue());
+            names.add(e.getKey());
+        }
+        return WidgetSetting.choice(K_APP, c.getText(R.string.set_media_app), values.toArray(new String[0]),
+                names.toArray(new CharSequence[0]), ANY);
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        applyMediaSettings(values);
+        String app = values.choice(K_APP);
+        String only = ANY.equals(app) ? null : app;
+        if (java.util.Objects.equals(only, onlyPackage)) return;
+        onlyPackage = only;
+        if (sessionsListening) {
+            setController(null);
+            pick(sessions());
+        } else {
+            refresh();
+        }
     }
 
     void setPlayingListener(PlayingListener l) {
@@ -182,9 +239,14 @@ public class MediaAppWidgetView extends CarServiceCard {
     }
 
     /** The head unit's own players (radio, USB, Bluetooth) and calls have their own cards. */
-    private boolean ignored(String pkg) {
+    private static boolean isOwnPlayer(String pkg, Context c) {
         return pkg.startsWith("android.car.") || pkg.equals("com.android.bluetooth")
-                || pkg.equals("com.android.server.telecom") || pkg.equals(getContext().getPackageName());
+                || pkg.equals("com.android.server.telecom") || pkg.equals(c.getPackageName());
+    }
+
+    /** Own players, and with the App setting every app but that one. */
+    private boolean ignored(String pkg) {
+        return isOwnPlayer(pkg, getContext()) || (onlyPackage != null && !onlyPackage.equals(pkg));
     }
 
     /** A playing app wins; else keep the current one while it exists; else the most recent. */
@@ -277,7 +339,7 @@ public class MediaAppWidgetView extends CarServiceCard {
     }
 
     private void openLastApp() {
-        String pkg = prefs().getString(KEY_LAST, null);
+        String pkg = onlyPackage != null ? onlyPackage : prefs().getString(KEY_LAST, null);
         if (pkg != null) start(getContext().getPackageManager().getLaunchIntentForPackage(pkg));
     }
 
@@ -323,7 +385,7 @@ public class MediaAppWidgetView extends CarServiceCard {
             setCaption(c.getString(R.string.media_apps));
             resetHeaderColor();
             setTitle(c.getString(R.string.car_nothing_playing));
-            String last = prefs().getString(KEY_LAST, null);
+            String last = onlyPackage != null ? onlyPackage : prefs().getString(KEY_LAST, null);
             setSubtitle(last != null ? label(last) : null);
             setProgress(-1);
             showArt(null);

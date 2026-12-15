@@ -173,7 +173,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /** 0..1, or negative to hide the bar. */
     protected void setProgress(float p) {
-        boolean show = p >= 0;
+        boolean show = p >= 0 && progressAllowed;
         if (show != showProgress) {
             showProgress = show;
             requestLayout();
@@ -202,8 +202,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     private void applyArt(Bitmap bm) {
-        boolean show = bm != null;
-        art.setImageBitmap(bm);
+        artBitmap = bm;
+        boolean show = bm != null && coverAllowed;
+        art.setImageBitmap(show ? bm : null);
         if (show != (art.getVisibility() == VISIBLE)) {
             art.setVisibility(show ? VISIBLE : GONE);
             requestLayout();
@@ -340,7 +341,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         artIn = false;
         hasPendingArt = false;
         pendingArt = null;
-        flipKind = HostStyle.trackAnimation();
+        flipKind = trackAnimation;
         flipDir = flipBackwards ? -1f : 1f;
         boolean none = flipKind == HostStyle.TRACK_NONE;
         // While the cover turns, no clipping to its rounded outline: on the head unit's GPU a view
@@ -600,6 +601,33 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         requestLayout();
     }
 
+    private boolean coverAllowed = true, progressAllowed = true;
+    /** The cover last set (shown only while covers are allowed). */
+    private Bitmap artBitmap;
+    private int trackAnimation = HostStyle.TRACK_FLIP_OVER;
+
+    /** Cover art shown (default) or not; without it a tall card uses the hero layout without cover. */
+    protected void setCoverShown(boolean shown) {
+        if (coverAllowed == shown) return;
+        coverAllowed = shown;
+        finishFlip();
+        applyArt(artBitmap);
+    }
+
+    /** Progress bar shown when the card sets one (default) or never. */
+    protected void setProgressShown(boolean shown) {
+        if (progressAllowed == shown) return;
+        progressAllowed = shown;
+        float p = progress;
+        progress = -2f; // force the update
+        setProgress(p);
+    }
+
+    /** The animation on a track change, one of HostStyle.TRACK_*; default TRACK_FLIP_OVER. */
+    protected void setTrackAnimation(int kind) {
+        trackAnimation = kind;
+    }
+
     /** Adds a control button; the primary one (play/pause) gets a round background. */
     protected ImageButton addButton(int iconRes, int descRes, boolean primary, Runnable action) {
         ImageButton b = new ImageButton(getContext());
@@ -831,7 +859,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         titlePx = fitTitle(titlePx, tw, textH - others);
         setPx(title, titlePx);
         if (title.getMaxLines() != titleLines) title.setMaxLines(titleLines);
-        title.measure(exactly(tw), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        // An empty title takes no room (e.g. Bluetooth phone without a phone: header and a small line).
+        title.measure(exactly(tw), title.length() == 0 ? exactly(0)
+                : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 
         // Vertical block: header, title, subtitle, progress; centred in the text area.
         float block = title.getMeasuredHeight();
@@ -883,7 +913,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         float pad = clamp(w * 0.045f, 8 * density, 24 * density);
         int tw = (int) (w - 2 * pad);
         int hh = (int) Math.min(w, h * 0.62f);
-        float progH = showProgress ? 4 * density : 0;
+        // The hero layout always keeps the progress bar's place, shown or not, so the controls of
+        // cards with and without a bar (or with it switched off) sit at the same height.
+        float progH = 4 * density;
         float gap = 4 * density;
         float minControls = n > 0 ? 40 * density : 0;
 
@@ -993,15 +1025,10 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             textBottom = subTop - gap;
         }
         titleTop = (int) Math.max(textBottom - title.getMeasuredHeight(), slotTop);
-        float y = slotBottom;
-        if (showProgress) {
-            y += 3 * gap;
-            progressRect.set(textL, y, textR, y + progH);
-            y += progH;
-        } else {
-            progressRect.setEmpty();
-        }
-        heroTextBottom = y;
+        float y = slotBottom + 3 * gap;
+        if (showProgress) progressRect.set(textL, y, textR, y + progH);
+        else progressRect.setEmpty();
+        heroTextBottom = y + progH;
     }
 
     /** Height of n lines of a text view's font at a size, as its measure would give it. */

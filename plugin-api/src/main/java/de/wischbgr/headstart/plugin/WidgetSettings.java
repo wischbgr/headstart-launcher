@@ -20,6 +20,14 @@ public final class WidgetSettings {
         this.saved = saved != null ? saved : Collections.emptyMap();
     }
 
+    /**
+     * The same saved values, read with another list of settings: for a widget that holds others
+     * (like the Audio stack its cards) and hands each the values of its own settings.
+     */
+    public WidgetSettings with(List<WidgetSetting> settings) {
+        return new WidgetSettings(settings, saved);
+    }
+
     public boolean isOn(String key) {
         return (Boolean) get(key, WidgetSetting.TYPE_ON_OFF);
     }

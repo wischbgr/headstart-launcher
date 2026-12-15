@@ -176,16 +176,6 @@
     <string name="mobile_value">Signal</string>
     <string name="mobile_value_pct">Percent</string>
     <string name="mobile_operator">Operator</string>
-    <string name="track_anim">Track change animation</string>
-    <string-array name="track_anims">
-        <item>Flip</item>
-        <item>Turn</item>
-        <item>Tumble</item>
-        <item>Zoom</item>
-        <item>Slide</item>
-        <item>Door</item>
-        <item>None</item>
-    </string-array>
     <string name="style_title">Title</string>
     <string name="style_shown">Shown</string>
     <string name="style_hidden">Hidden</string>

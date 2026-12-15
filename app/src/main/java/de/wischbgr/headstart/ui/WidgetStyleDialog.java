@@ -265,7 +265,7 @@ public final class WidgetStyleDialog {
                     // The slider only takes values on its steps.
                     int snapped = s.min + Math.round((n - s.min) / (float) s.step) * s.step;
                     sl.setValue(Math.max(s.min, Math.min(s.max, snapped)));
-                    value.setText(n + s.unit);
+                    value.setText(s.format(n));
                 });
                 break;
             }
@@ -353,7 +353,7 @@ public final class WidgetStyleDialog {
         TextView value = new TextView(activity);
         value.setGravity(Gravity.END);
         value.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        l.addView(value, new LinearLayout.LayoutParams(dp(48), LinearLayout.LayoutParams.WRAP_CONTENT));
+        l.addView(value, new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
         return l;
     }
 

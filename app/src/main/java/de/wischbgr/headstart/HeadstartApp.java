@@ -22,11 +22,34 @@ public class HeadstartApp extends Application {
         instance = this;
         prefs = new Prefs(this);
         HostStyle.setPanelColorProvider(this::panelColor);
-        HostStyle.setTrackAnimationProvider(prefs::getTrackAnim);
         dashboard = new DashboardStore(this);
         dashboard.load(prefs.getGridCols(), prefs.getGridRows());
+        moveTrackAnimation();
         apps = new AppRepository(this);
         apps.start();
+    }
+
+    /** ZiQi media widgets that have the "track_anim" setting (the Audio stack hands it to its cards). */
+    private static final java.util.Set<String> TRACK_ANIM_WIDGETS =
+            new java.util.HashSet<>(java.util.Arrays.asList("zq_music", "zq_bt_music", "zq_audio"));
+    /** The setting's values, in the order of the old preference (HostStyle.TRACK_*). */
+    private static final String[] TRACK_ANIM_VALUES = {"flip", "turn", "tumble", "zoom", "slide", "door", "none"};
+
+    /**
+     * Once: the track change animation used to be one setting for all widgets; it is now a widget
+     * setting. The old choice goes to the placed media widgets that have none yet.
+     */
+    private void moveTrackAnimation() {
+        int old = prefs.takeOldTrackAnim();
+        if (old <= 0 || old >= TRACK_ANIM_VALUES.length) return; // never set, or the default (flip)
+        boolean changed = false;
+        for (de.wischbgr.headstart.model.DashboardItem item : dashboard.getItems()) {
+            if (item.builtin == null || !TRACK_ANIM_WIDGETS.contains(item.builtin)) continue;
+            if (item.settings.containsKey("track_anim")) continue;
+            item.settings.put("track_anim", TRACK_ANIM_VALUES[old]);
+            changed = true;
+        }
+        if (changed) dashboard.save();
     }
 
     public static HeadstartApp get() {

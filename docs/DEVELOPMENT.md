@@ -74,8 +74,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   in (320 ms) and the new cover as soon as it arrives (it stays hidden until then, at most 900 ms, then the current
   one comes back). A change during an animation (quick skipping) starts the next one from wherever the cover and
   texts are, without a jump. Parallax: the cover leads and moves the most, the title follows 45 ms later moving 70 %, the subtitle
-  another 45 ms later moving 45 %. How it moves is chosen in Settings → Dashboard
-  (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
+  another 45 ms later moving 45 %. How it moves is a widget setting of Music,
+  Bluetooth music and Audio (Animation; `setTrackAnimation`, `HostStyle.TRACK_*`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
   shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
   or None (instant cover, text still fades). Media apps hands on a new track's cover even if it is the same
   picture. Without a cover only the text moves. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
@@ -255,7 +255,10 @@ public class ClockWidgetView extends LinearLayout implements StyleableWidget, Co
 }
 ```
 
-- Types: `onOff` (switch), `choice` (chips, keep names short), `slider` (whole numbers, a unit after the value).
+- Types: `onOff` (switch), `choice` (chips, keep names short; they wrap), `slider` (whole numbers, a unit after
+  the value; `.decimals(1)` shows 22 as "2.2", `.offAt(value, "Off")` shows a word at one end).
+- A widget that holds others (the Audio stack) lists their settings too and hands each its own with
+  `WidgetSettings.with(card.settings())`.
 - Values are saved **per placed widget** in `dashboard.json` (`"settings": {"seconds": true}`); only values that
   differ from the default are saved. Keys are stored: keep them stable.
 - `applySettings` is called right after the view is created and after every change in the menu (live preview).
@@ -263,7 +266,28 @@ public class ClockWidgetView extends LinearLayout implements StyleableWidget, Co
 - Reset in the menu resets both the look and the settings.
 - Use labels from the plugin's own resources (the view's context has them). Exceptions in `settings()` or
   `applySettings()` are caught and logged; the widget then has no settings.
-- The built-in clock is the example: time format (System / 24 h / 12 h), seconds, date.
+- `WidgetCardView` offers `setCoverShown`, `setProgressShown` (the tall cover layout keeps the bar's place
+  either way, so the controls don't move) and `setTrackAnimation` for card widgets.
+
+The settings of Headstart's widgets (defaults first):
+
+| Widget | Settings |
+|---|---|
+| Clock | Time: System / 24 h / 12 h · Seconds · Date |
+| Speed | Gauge end: 200 / 120 / 160 / 260 (tick every 20) · Gauge shown · Unit: km/h / mph |
+| GPS | Big line: Accuracy / Satellites |
+| Altitude | Accuracy line · Unit: m / ft |
+| Heading | Text: Both / Direction / Degrees · Rose: Turns / North up (marker moves round) |
+| Trip | Auto reset: 2 h / off / 1 h / 8 h without moving (one counter: the last Trip widget set wins) · Start time · Unit: km / mi |
+| Mobile data | Signal: dBm / Percent (of -140..-44 dBm RSRP, else -113..-51) / Hidden · Operator |
+| Music, Bluetooth music | Animation: Flip / Turn / Tumble / Zoom / Slide / Door / None · Cover · Progress |
+| Radio | Tuner bar |
+| Bluetooth phone | No phone: Full / Short (header only: "Bluetooth phone · No phone") |
+| Audio | Cards in the stack (Radio, Music, Bluetooth music, Media apps; never none) · Follow source (off: only the first report places it) · the media settings above · App (Media apps card): Any / one installed media app (MediaBrowserService) · Tuner bar |
+| Tyre pressure | Pressure: As sent / bar / psi / kPa · Temperature shown · Temp. unit: °C / °F · Low / High warning in bar (off by default; red value and header) |
+
+The track change animation used to be one setting in Settings → Dashboard; on the first start after the change
+`HeadstartApp` moves a non-default choice into the placed Music, Bluetooth music and Audio widgets.
 
 Build and install the ZiQi plugin:
 

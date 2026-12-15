@@ -4,12 +4,19 @@ import android.content.Context;
 import android.os.Bundle;
 import android.widget.ImageButton;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 import de.wischbgr.headstart.ziqi.R;
 
-/** Radio: frequency, band, tuner position; band / prev / on-off / next. */
-public class RadioWidgetView extends CarServiceCard {
+/** Radio: frequency, band, tuner position (setting: shown or not); band / prev / on-off / next. */
+public class RadioWidgetView extends CarServiceCard implements ConfigurableWidget {
+
+    static final String K_TUNER = "tuner";
 
     private int band, bandIndex, freq;
     private int freqMin, freqMax;
@@ -28,6 +35,20 @@ public class RadioWidgetView extends CarServiceCard {
         setCaption(context.getString(R.string.builtin_radio));
         setTitle("–");
         setHeroArt(true); // same positions as the other Audio cards on tall cards (no cover here)
+    }
+
+    @Override
+    public List<WidgetSetting> settings() {
+        return Collections.singletonList(radioSetting(getContext()));
+    }
+
+    static WidgetSetting radioSetting(Context c) {
+        return WidgetSetting.onOff(K_TUNER, c.getText(R.string.set_tuner), true);
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        setProgressShown(values.isOn(K_TUNER));
     }
 
     private boolean active() {

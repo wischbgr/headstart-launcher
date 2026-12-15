@@ -3,10 +3,15 @@ package de.wischbgr.headstart.ziqi;
 import android.content.Context;
 import android.widget.ImageButton;
 
+import java.util.List;
+
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 import de.wischbgr.headstart.ziqi.R;
 
 /** Bluetooth audio (A2DP/AVRCP): title, artist, phone, cover (if the phone sends one); prev / play-pause / next. */
-public class BtMusicWidgetView extends CarServiceCard {
+public class BtMusicWidgetView extends CarServiceCard implements ConfigurableWidget {
 
     private String title, artist, device;
     private boolean playing, connected;
@@ -38,6 +43,17 @@ public class BtMusicWidgetView extends CarServiceCard {
             noteSkip(CarKeys.BT_A2DP_PREV.equals(req));
         }
         CarLink.get().requestOneway(req, null);
+    }
+
+    /** Animation, cover and progress bar, see {@link CarServiceCard#mediaSettings}. */
+    @Override
+    public List<WidgetSetting> settings() {
+        return mediaSettings(getContext());
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        applyMediaSettings(values);
     }
 
     @Override

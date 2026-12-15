@@ -10,7 +10,8 @@ Built for wide 1600×600 screens: big touch targets, live driving data and one m
 ### 🧩 A dashboard you lay out yourself
 Put apps, app actions, Android widgets and Headstart's own widgets anywhere on a free grid.
 Drag to move, pull an edge to resize, layer them, and give every widget its own background,
-transparency, corners and text colour.
+transparency, corners and text colour. Widgets have settings of their own too: units, gauge range,
+which cards the Audio stack holds, tyre pressure warnings and more.
 
 ![Edit mode with the widget look dialog](docs/images/edit.png)
 
@@ -21,7 +22,7 @@ podcasts…). It switches to whatever starts playing.
 <img src="docs/images/track-change.gif" alt="Skipping a track: the Door animation, recorded on the head unit" width="300" align="right">
 
 - Cover art across the top of tall cards, fading into the panel
-- Animated track changes: choose **Flip, Turn, Tumble, Zoom, Slide** or **Door** (shown here), with parallax between cover and text
+- Animated track changes: choose **Flip, Turn, Tumble, Zoom, Slide** or **Door** (shown here) per widget, with parallax between cover and text
 - Prev / play / next control the head unit's audio source correctly; ▶ takes over from the radio
 
 <br clear="right">
