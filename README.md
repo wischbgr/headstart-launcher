@@ -65,6 +65,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   on it, title and subtitle (same sizes as the normal layout: title up to 40 dp, two lines if needed; smaller only
   when the controls would not fit) with a soft shadow over its lower edge, then progress and the controls centred
   below. Otherwise the normal layout.
+  **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
+  title + artist); when it changes on a visible card the cover flips over (170 ms to the edge, new cover, 230 ms
+  back; waits up to 450 ms for a cover still loading) and title/subtitle fade back in; without a cover only the
+  text fades. It turns the other way within 3 s of the card's ⏮ (`noteSkipBack`).
   Tapping the card outside the buttons opens the app.
   - **Radio**: frequency, band (FM1–3 / AM), on/off, position in the band. Prev/next follow the factory setting
     `radio_ui_prev_next_func` (presets by default, else step or seek). ▶ / ■ enters / exits the radio source.

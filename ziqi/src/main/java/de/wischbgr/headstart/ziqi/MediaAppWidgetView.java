@@ -101,7 +101,9 @@ public class MediaAppWidgetView extends CarServiceCard {
         nm = context.getSystemService(NotificationManager.class);
         listener = HostMedia.listener(context);
         addButton(R.drawable.ic_car_prev, R.string.car_prev, false, () -> {
-            if (controller != null) controller.getTransportControls().skipToPrevious();
+            if (controller == null) return;
+            noteSkipBack();
+            controller.getTransportControls().skipToPrevious();
         });
         play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, this::playPause);
         addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> {
@@ -335,6 +337,7 @@ public class MediaAppWidgetView extends CarServiceCard {
         String title = text(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         String artist = text(md, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         String album = text(md, MediaMetadata.METADATA_KEY_ALBUM, null);
+        setTrackId(title == null ? null : pkg + "\n" + title + "\n" + artist);
         if (title == null) {
             setTitle(c.getString(R.string.car_nothing_playing));
             setSubtitle(null);

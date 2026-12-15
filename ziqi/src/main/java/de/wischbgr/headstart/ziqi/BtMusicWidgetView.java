@@ -34,6 +34,7 @@ public class BtMusicWidgetView extends CarServiceCard {
             enterApp(CarKeys.APP_BT_MUSIC);
             return;
         }
+        if (CarKeys.BT_A2DP_PREV.equals(req)) noteSkipBack();
         CarLink.get().requestOneway(req, null);
     }
 
@@ -44,6 +45,7 @@ public class BtMusicWidgetView extends CarServiceCard {
                 String[] a = value instanceof String[] ? (String[]) value : null;
                 title = a != null && a.length > 0 ? a[0] : null;
                 artist = a != null && a.length > 1 ? a[1] : null;
+                if (title != null && !title.isEmpty()) setTrackId(title + "\n" + artist);
                 break;
             case CarKeys.BT_A2DP_STATE:
                 playing = asInt(value, 0) == CarKeys.A2DP_PLAYING;

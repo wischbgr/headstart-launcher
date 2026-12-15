@@ -38,6 +38,7 @@ public class MusicWidgetView extends CarServiceCard {
             enterApp(CarKeys.APP_MUSIC);
             return;
         }
+        if ("prev".equals(cmd)) noteSkipBack();
         getContext().sendBroadcast(new Intent(CarKeys.ACTION_MEDIA_CMD).putExtra("cmd", cmd));
     }
 
@@ -50,6 +51,7 @@ public class MusicWidgetView extends CarServiceCard {
                 title = b != null ? b.getString("title") : null;
                 artist = b != null ? b.getString("artist") : null;
                 album = b != null ? b.getString("album") : null;
+                setTrackId(file);
                 loadCover();
                 break;
             case CarKeys.MEDIA_INDEX:

@@ -104,6 +104,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             }
         });
         art.setClipToOutline(true);
+        art.setCameraDistance(10000 * density); // flat-looking flip, no fisheye
         // Under everything: in the hero layout the header and the text lie on the cover.
         addView(art, 0);
         headerPill = new View(context);
@@ -182,12 +183,117 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     protected void setArt(Bitmap bm) {
+        if (flipWaiting) {
+            // The new track's cover: flip to it now.
+            pendingArt = bm;
+            hasPendingArt = true;
+            removeCallbacks(flipTimeout);
+            startFlip();
+            return;
+        }
+        if (flipFirstHalf) {
+            pendingArt = bm; // shown at the flip's half-way point
+            hasPendingArt = true;
+            return;
+        }
+        applyArt(bm);
+    }
+
+    private void applyArt(Bitmap bm) {
         boolean show = bm != null;
         art.setImageBitmap(bm);
         if (show != (art.getVisibility() == VISIBLE)) {
             art.setVisibility(show ? VISIBLE : GONE);
             requestLayout();
         }
+    }
+
+    // ------------------------------------------------------------------ track change: cover flip
+
+    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 170, FLIP_IN_MS = 230, BACK_WINDOW_MS = 3000;
+    private Object trackId;
+    private long skipBackAt;
+    private boolean flipWaiting, flipFirstHalf, flipBackwards, hasPendingArt;
+    private Bitmap pendingArt;
+    private final Runnable flipTimeout = this::startFlip;
+
+    /**
+     * Identity of the current track (e.g. title + artist, or the file). When it changes while the
+     * card is visible, the cover flips over to the new one (it waits up to 450 ms for a cover that
+     * is still loading) and title and subtitle fade back in; without a cover only the text fades.
+     * Call it before setting the new track's texts and cover. null = nothing playing (no change).
+     */
+    protected void setTrackId(Object id) {
+        if (id == null) return;
+        boolean changed = trackId != null && !id.equals(trackId);
+        trackId = id;
+        if (!changed || !isShown() || getWindowToken() == null) return;
+        finishFlip();
+        flipBackwards = android.os.SystemClock.uptimeMillis() - skipBackAt < BACK_WINDOW_MS;
+        title.setAlpha(0f);
+        subtitle.setAlpha(0f);
+        if (art.getVisibility() == VISIBLE) {
+            flipWaiting = true;
+            hasPendingArt = false;
+            postDelayed(flipTimeout, FLIP_WAIT_MS);
+        } else {
+            fadeTextIn(0);
+        }
+    }
+
+    /** The card's ⏮ was pressed: the next track change flips the other way. */
+    protected void noteSkipBack() {
+        skipBackAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    private void startFlip() {
+        if (!flipWaiting) return;
+        flipWaiting = false;
+        flipFirstHalf = true;
+        float sign = flipBackwards ? 1f : -1f;
+        art.animate().rotationY(90 * sign).setDuration(FLIP_OUT_MS)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    flipFirstHalf = false;
+                    if (hasPendingArt) applyArt(pendingArt);
+                    hasPendingArt = false;
+                    pendingArt = null;
+                    art.setRotationY(-90 * sign);
+                    art.animate().rotationY(0).setDuration(FLIP_IN_MS)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                    fadeTextIn(0);
+                }).start();
+    }
+
+    private void fadeTextIn(long delay) {
+        for (View v : new View[]{title, subtitle}) {
+            v.animate().alpha(1f).setStartDelay(delay).setDuration(FLIP_IN_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    /** Ends a running flip at once (new change, or the card left the screen). */
+    private void finishFlip() {
+        removeCallbacks(flipTimeout);
+        art.animate().cancel();
+        art.setRotationY(0);
+        boolean apply = hasPendingArt;
+        Bitmap bm = pendingArt;
+        flipWaiting = false;
+        flipFirstHalf = false;
+        hasPendingArt = false;
+        pendingArt = null;
+        if (apply) applyArt(bm);
+        for (View v : new View[]{title, subtitle}) {
+            v.animate().cancel();
+            v.setAlpha(1f);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        finishFlip();
+        super.onDetachedFromWindow();
     }
 
     /**
