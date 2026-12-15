@@ -16,13 +16,16 @@ import de.wischbgr.headstart.plugin.StyleableWidget;
 import de.wischbgr.headstart.plugin.WidgetStyle;
 
 /**
- * "Audio" super widget: the Radio, Music and Bluetooth music cards stacked vertically. Swipe up /
- * down to switch (wraps around). It follows the audio source: when the source changes it moves
- * to that source's card; a swipe shows another card until the source changes again.
+ * "Audio" super widget: the Radio, Music, Bluetooth music and Media apps cards stacked vertically.
+ * Swipe up / down to switch (wraps around). It follows the audio source: when the head unit's
+ * source changes, or a media app (Spotify, …) starts playing, it moves to that card; a swipe shows
+ * another card until the source changes again.
  */
 public class AudioStackView extends FrameLayout implements StyleableWidget, CarLink.Listener {
 
-    private static final int[] SOURCES = {CarKeys.APP_RADIO, CarKeys.APP_MUSIC, CarKeys.APP_BT_MUSIC};
+    /** Head unit source of each card; the media apps card has none (it follows media sessions). */
+    private static final int[] SOURCES = {CarKeys.APP_RADIO, CarKeys.APP_MUSIC, CarKeys.APP_BT_MUSIC, -1};
+    private static final int MEDIA_APPS = 3;
 
     private final View[] cards;
     private final float density;
@@ -45,7 +48,9 @@ public class AudioStackView extends FrameLayout implements StyleableWidget, CarL
         ViewConfiguration vc = ViewConfiguration.get(context);
         touchSlop = vc.getScaledTouchSlop();
         minFling = vc.getScaledMinimumFlingVelocity() * 4;
-        cards = new View[]{new RadioWidgetView(context), new MusicWidgetView(context), new BtMusicWidgetView(context)};
+        MediaAppWidgetView media = new MediaAppWidgetView(context);
+        media.setPlayingListener(() -> moveTo(MEDIA_APPS));
+        cards = new View[]{new RadioWidgetView(context), new MusicWidgetView(context), new BtMusicWidgetView(context), media};
         for (View c : cards) addView(c, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setWillNotDraw(false);
         applyPositions();
@@ -75,13 +80,16 @@ public class AudioStackView extends FrameLayout implements StyleableWidget, CarL
         lastSource = source;
         for (int i = 0; i < SOURCES.length; i++) {
             if (SOURCES[i] != source) continue;
-            if (first || !isShown()) {
-                setPos(i);
-            } else if (!dragging) {
-                animateTo(nearest(i));
-            }
+            if (first) setPos(i);
+            else moveTo(i);
             return;
         }
+    }
+
+    /** Shows card i: at once while hidden, else animated (not while the user drags). */
+    private void moveTo(int i) {
+        if (!isShown()) setPos(i);
+        else if (!dragging) animateTo(nearest(i));
     }
 
     /** Index i or i ± n, whichever is closest to the current position (short way round). */

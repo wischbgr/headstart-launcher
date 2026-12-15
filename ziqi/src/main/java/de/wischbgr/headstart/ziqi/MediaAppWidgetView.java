@@ -1,0 +1,401 @@
+package de.wischbgr.headstart.ziqi;
+
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.util.Log;
+import android.widget.ImageButton;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.wischbgr.headstart.plugin.HostMedia;
+
+/**
+ * "Media apps" card of the Audio stack: the media session of whichever app plays (Spotify,
+ * YouTube Music, podcasts, …): app name, title, artist · album, cover, progress and
+ * prev / play-pause / next. Needs notification access for Headstart's listener (Android settings;
+ * a tap on the card opens that page while it is missing). ▶ first ends the head unit's Radio or
+ * Music source, so the two don't play at the same time.
+ */
+public class MediaAppWidgetView extends CarServiceCard {
+
+    private static final String TAG = "MediaAppCard";
+    private static final int TINT = 0xFFEC407A;
+    private static final Map<String, Integer> APP_COLORS = new HashMap<>();
+    private static final String PREFS = "ziqi_media";
+    private static final String KEY_LAST = "last_package";
+    /** Time for the radio / player to let go of the audio before the app starts. */
+    private static final long AFTER_EXIT_MS = 400;
+
+    static {
+        APP_COLORS.put("com.spotify.music", 0xFF1ED760);
+        APP_COLORS.put("com.google.android.apps.youtube.music", 0xFFFF0033);
+    }
+
+    /** Told when a media app starts playing, so the stack can move to this card. */
+    interface PlayingListener {
+        void onStartedPlaying();
+    }
+
+    private final MediaSessionManager msm;
+    private final NotificationManager nm;
+    private final ComponentName listener;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ImageButton play;
+    private final Map<String, String> labels = new HashMap<>();
+    private PlayingListener playingListener;
+    private MediaController controller;
+    private boolean sessionsListening;
+    private boolean wasPlaying;
+    private Bitmap artSource;
+
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = this::pick;
+
+    private final MediaController.Callback callback = new MediaController.Callback() {
+        @Override
+        public void onPlaybackStateChanged(PlaybackState state) {
+            update();
+        }
+
+        @Override
+        public void onMetadataChanged(MediaMetadata metadata) {
+            update();
+        }
+
+        @Override
+        public void onSessionDestroyed() {
+            setController(null);
+            if (sessionsListening) pick(sessions());
+        }
+    };
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            refresh();
+            if (isPlaying()) main.postDelayed(this, 1000);
+        }
+    };
+
+    public MediaAppWidgetView(Context context) {
+        super(context, R.drawable.ic_car_music, TINT);
+        msm = context.getSystemService(MediaSessionManager.class);
+        nm = context.getSystemService(NotificationManager.class);
+        listener = HostMedia.listener(context);
+        addButton(R.drawable.ic_car_prev, R.string.car_prev, false, () -> {
+            if (controller != null) controller.getTransportControls().skipToPrevious();
+        });
+        play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, this::playPause);
+        addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> {
+            if (controller != null) controller.getTransportControls().skipToNext();
+        });
+        setCaption(context.getString(R.string.media_apps));
+    }
+
+    void setPlayingListener(PlayingListener l) {
+        playingListener = l;
+    }
+
+    // ------------------------------------------------------------------ sessions
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        startSessions();
+        refresh();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopSessions();
+        main.removeCallbacks(tick);
+        super.onDetachedFromWindow();
+    }
+
+    /** Back from the notification access page: start if it was granted. */
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus && !sessionsListening) {
+            startSessions();
+            refresh();
+        }
+    }
+
+    private boolean granted() {
+        try {
+            return nm != null && nm.isNotificationListenerAccessGranted(listener);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void startSessions() {
+        if (sessionsListening || msm == null || !granted()) return;
+        try {
+            msm.addOnActiveSessionsChangedListener(sessionsChanged, listener, main);
+            sessionsListening = true;
+            pick(sessions());
+        } catch (SecurityException e) {
+            Log.w(TAG, "no access to media sessions", e);
+        }
+    }
+
+    private void stopSessions() {
+        if (sessionsListening) {
+            sessionsListening = false;
+            msm.removeOnActiveSessionsChangedListener(sessionsChanged);
+        }
+        setController(null);
+    }
+
+    private List<MediaController> sessions() {
+        try {
+            return msm.getActiveSessions(listener);
+        } catch (SecurityException e) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    /** The head unit's own players (radio, USB, Bluetooth) and calls have their own cards. */
+    private boolean ignored(String pkg) {
+        return pkg.startsWith("android.car.") || pkg.equals("com.android.bluetooth")
+                || pkg.equals("com.android.server.telecom") || pkg.equals(getContext().getPackageName());
+    }
+
+    /** A playing app wins; else keep the current one while it exists; else the most recent. */
+    private void pick(List<MediaController> list) {
+        if (list == null) return;
+        MediaController playing = null, current = null, first = null;
+        for (MediaController c : list) {
+            if (ignored(c.getPackageName())) continue;
+            if (first == null) first = c;
+            if (playing == null && isPlaying(c)) playing = c;
+            if (controller != null && c.getSessionToken().equals(controller.getSessionToken())) current = c;
+        }
+        setController(playing != null ? playing : current != null ? current : first);
+    }
+
+    private void setController(MediaController c) {
+        if (c == controller || (c != null && controller != null && c.getSessionToken().equals(controller.getSessionToken()))) {
+            return;
+        }
+        if (controller != null) controller.unregisterCallback(callback);
+        controller = c;
+        if (c != null) {
+            c.registerCallback(callback, main);
+            prefs().edit().putString(KEY_LAST, c.getPackageName()).apply();
+        }
+        update();
+    }
+
+    private void update() {
+        boolean playing = isPlaying();
+        if (playing && !wasPlaying && playingListener != null) playingListener.onStartedPlaying();
+        wasPlaying = playing;
+        main.removeCallbacks(tick);
+        refresh();
+        if (playing) main.postDelayed(tick, 1000);
+    }
+
+    private boolean isPlaying() {
+        return controller != null && isPlaying(controller);
+    }
+
+    private static boolean isPlaying(MediaController c) {
+        PlaybackState s = c.getPlaybackState();
+        return s != null && (s.getState() == PlaybackState.STATE_PLAYING
+                || s.getState() == PlaybackState.STATE_BUFFERING);
+    }
+
+    // ------------------------------------------------------------------ controls
+
+    private void playPause() {
+        if (controller == null) {
+            openLastApp();
+            return;
+        }
+        if (isPlaying()) {
+            controller.getTransportControls().pause();
+            return;
+        }
+        MediaController c = controller;
+        if (currentSource == CarKeys.APP_RADIO || currentSource == CarKeys.APP_MUSIC) {
+            exitApp(currentSource);
+            main.postDelayed(() -> c.getTransportControls().play(), AFTER_EXIT_MS);
+        } else {
+            c.getTransportControls().play();
+        }
+    }
+
+    @Override
+    protected void openApp() {
+        Context ctx = getContext();
+        if (!granted()) {
+            start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            return;
+        }
+        if (controller != null) {
+            PendingIntent pi = controller.getSessionActivity();
+            if (pi != null) {
+                try {
+                    pi.send();
+                    return;
+                } catch (PendingIntent.CanceledException e) {
+                    Log.w(TAG, "session activity gone", e);
+                }
+            }
+            start(ctx.getPackageManager().getLaunchIntentForPackage(controller.getPackageName()));
+            return;
+        }
+        openLastApp();
+    }
+
+    private void openLastApp() {
+        String pkg = prefs().getString(KEY_LAST, null);
+        if (pkg != null) start(getContext().getPackageManager().getLaunchIntentForPackage(pkg));
+    }
+
+    private void start(Intent i) {
+        if (i == null) return;
+        try {
+            getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "start " + i + " failed", e);
+        }
+    }
+
+    private android.content.SharedPreferences prefs() {
+        return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    // ------------------------------------------------------------------ display
+
+    @Override
+    protected void onData(String key, Object value) {
+        // Only the source matters here (CarServiceCard keeps currentSource).
+    }
+
+    @Override
+    protected void onUnavailable() {
+        // Works without the car service too.
+    }
+
+    @Override
+    protected void refresh() {
+        Context c = getContext();
+        if (!granted()) {
+            setCaption(c.getString(R.string.media_apps));
+            resetHeaderColor();
+            setTitle(c.getString(R.string.media_access_needed));
+            setSubtitle(c.getString(R.string.media_access_hint));
+            setProgress(-1);
+            showArt(null);
+            setButtonIcon(play, R.drawable.ic_car_play);
+            return;
+        }
+        if (controller == null) {
+            setCaption(c.getString(R.string.media_apps));
+            resetHeaderColor();
+            setTitle(c.getString(R.string.car_nothing_playing));
+            String last = prefs().getString(KEY_LAST, null);
+            setSubtitle(last != null ? label(last) : null);
+            setProgress(-1);
+            showArt(null);
+            setButtonIcon(play, R.drawable.ic_car_play);
+            return;
+        }
+        String pkg = controller.getPackageName();
+        setCaption(label(pkg));
+        Integer color = APP_COLORS.get(pkg);
+        if (color != null) setHeaderColor(color, false);
+        else resetHeaderColor();
+
+        MediaMetadata md = controller.getMetadata();
+        String title = text(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+        String artist = text(md, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        String album = text(md, MediaMetadata.METADATA_KEY_ALBUM, null);
+        if (title == null) {
+            setTitle(c.getString(R.string.car_nothing_playing));
+            setSubtitle(null);
+        } else {
+            setTitle(title);
+            setSubtitle(artist != null && album != null ? artist + " · " + album : artist != null ? artist : album);
+        }
+        showArt(md == null ? null : firstBitmap(md));
+
+        long duration = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
+        PlaybackState st = controller.getPlaybackState();
+        if (duration > 0 && st != null && st.getPosition() >= 0) {
+            long pos = st.getPosition();
+            if (st.getState() == PlaybackState.STATE_PLAYING) {
+                pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
+            }
+            setProgress(Math.min(1f, Math.max(0f, pos / (float) duration)));
+        } else {
+            setProgress(-1);
+        }
+        setButtonIcon(play, isPlaying() ? R.drawable.ic_car_pause : R.drawable.ic_car_play);
+    }
+
+    private static String text(MediaMetadata md, String key, String fallbackKey) {
+        if (md == null) return null;
+        CharSequence s = md.getText(key);
+        if ((s == null || s.length() == 0) && fallbackKey != null) s = md.getText(fallbackKey);
+        return s == null || s.length() == 0 ? null : s.toString();
+    }
+
+    private static Bitmap firstBitmap(MediaMetadata md) {
+        Bitmap b = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if (b == null) b = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        return b;
+    }
+
+    /** Cover art, scaled down once per bitmap the app hands over. */
+    private void showArt(Bitmap b) {
+        if (b == artSource) return;
+        artSource = b;
+        if (b == null) {
+            setArt(null);
+            return;
+        }
+        int max = Math.round(160 * density);
+        Bitmap shown = b;
+        if (b.getWidth() > max || b.getHeight() > max) {
+            float s = max / (float) Math.max(b.getWidth(), b.getHeight());
+            shown = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * s)),
+                    Math.max(1, Math.round(b.getHeight() * s)), true);
+        }
+        setArt(shown);
+    }
+
+    private String label(String pkg) {
+        String l = labels.get(pkg);
+        if (l != null) return l;
+        PackageManager pm = getContext().getPackageManager();
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            l = pm.getApplicationLabel(ai).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            l = pkg;
+        }
+        labels.put(pkg, l);
+        return l;
+    }
+}

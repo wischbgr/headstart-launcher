@@ -67,9 +67,17 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - **Bluetooth phone**: connected phone, call state.
   - **GPS**: speed, satellites used/in view, heading, accuracy (Android location). Tap opens GPS Test
     (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
-  - **Audio** (super widget): the Radio, Music and Bluetooth music cards stacked; swipe up/down to switch
-    (wraps around, dots on the right edge). It follows the audio source: when the source changes it moves to
-    that card; a swipe shows another one until the source changes again. Its look applies to all three cards.
+  - **Audio** (super widget): the Radio, Music, Bluetooth music and Media apps cards stacked; swipe up/down to
+    switch (wraps around, dots on the right edge). It follows the audio source: when the head unit's source
+    changes, or a media app starts playing, it moves to that card; a swipe shows another one until the source
+    changes again. Its look applies to all four cards.
+  - **Media apps** (4th card of Audio): the media session of whichever app plays (Spotify, YouTube Music,
+    podcasts, …; the head unit's own players and Bluetooth are left out): app name (Spotify green, YouTube Music
+    red), title, artist · album, cover, progress, prev / play-pause / next. A playing app wins, else the last one.
+    Needs notification access for Headstart (`.media.MediaListenerService`, which does nothing itself; plugin
+    code finds it via `HostMedia.listener()`): until then the card says so and a tap opens Android's
+    Notification access page. ▶ first ends the Radio or Music source (exit_app), then plays after 400 ms.
+    Tap opens the app (its session activity). With no session ▶ opens the last used media app.
   - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
     `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.
 

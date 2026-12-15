@@ -72,5 +72,15 @@
             android:name=".settings.CropActivity"
             android:exported="false"
             android:label="@string/crop_title" />
+
+        <!-- Notification access for it lets Headstart read media sessions (Audio stack: Media apps). -->
+        <service
+            android:name=".media.MediaListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
