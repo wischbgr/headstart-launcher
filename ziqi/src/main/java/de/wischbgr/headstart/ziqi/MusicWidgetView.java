@@ -29,6 +29,7 @@ public class MusicWidgetView extends CarServiceCard {
         play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, () -> command("play_pause"));
         addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> command("next"));
         setCaption(context.getString(R.string.builtin_music));
+        setHeroArt(true); // cover across the top on tall cards, like Media apps
     }
 
     /** Controls act on the music source; otherwise the first press switches to it. */

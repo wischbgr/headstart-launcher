@@ -25,6 +25,7 @@ public class BtMusicWidgetView extends CarServiceCard {
         play = addButton(R.drawable.ic_car_play, R.string.car_play_pause, true, () -> command(CarKeys.BT_A2DP_PLAY_PAUSE));
         addButton(R.drawable.ic_car_next, R.string.car_next, false, () -> command(CarKeys.BT_A2DP_NEXT));
         setCaption(context.getString(R.string.builtin_bt_music));
+        setHeroArt(true); // cover across the top on tall cards, like Media apps
     }
 
     /** Controls act on the BT source; otherwise the first press switches to it (like the stock card). */
