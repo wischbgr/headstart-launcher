@@ -210,7 +210,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     // ------------------------------------------------------------------ track change: cover flip
 
-    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 170, FLIP_IN_MS = 230, BACK_WINDOW_MS = 3000;
+    /** Out: turn to the edge while fading away; in: the new cover turns back while fading in. */
+    private static final long FLIP_WAIT_MS = 450, FLIP_OUT_MS = 260, FLIP_IN_MS = 320, BACK_WINDOW_MS = 3000;
     private Object trackId;
     private long skipBackAt;
     private boolean flipWaiting, flipFirstHalf, flipBackwards, hasPendingArt;
@@ -251,7 +252,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         flipWaiting = false;
         flipFirstHalf = true;
         float sign = flipBackwards ? 1f : -1f;
-        art.animate().rotationY(90 * sign).setDuration(FLIP_OUT_MS)
+        art.animate().rotationY(90 * sign).alpha(0f).setDuration(FLIP_OUT_MS)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withEndAction(() -> {
                     flipFirstHalf = false;
@@ -259,7 +260,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
                     hasPendingArt = false;
                     pendingArt = null;
                     art.setRotationY(-90 * sign);
-                    art.animate().rotationY(0).setDuration(FLIP_IN_MS)
+                    art.animate().rotationY(0).alpha(1f).setDuration(FLIP_IN_MS)
                             .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
                     fadeTextIn(0);
                 }).start();
@@ -277,6 +278,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         removeCallbacks(flipTimeout);
         art.animate().cancel();
         art.setRotationY(0);
+        art.setAlpha(1f);
         boolean apply = hasPendingArt;
         Bitmap bm = pendingArt;
         flipWaiting = false;
