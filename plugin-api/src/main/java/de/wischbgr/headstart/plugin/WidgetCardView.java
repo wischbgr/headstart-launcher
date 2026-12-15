@@ -185,17 +185,17 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     protected void setArt(Bitmap bm) {
-        if (flipWaiting) {
-            // The new track's cover: flip to it now.
-            pendingArt = bm;
+        if (flipFirstHalf) {
+            pendingArt = bm; // comes in at the half-way point
             hasPendingArt = true;
-            removeCallbacks(flipTimeout);
-            startFlip();
             return;
         }
-        if (flipFirstHalf) {
-            pendingArt = bm; // shown at the flip's half-way point
-            hasPendingArt = true;
+        if (awaitingArt) {
+            // The new track's cover, after the texts came in: now it comes in too.
+            awaitingArt = false;
+            removeCallbacks(artTimeout);
+            applyArt(bm);
+            animateArtIn();
             return;
         }
         applyArt(bm);
@@ -221,9 +221,18 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private Object trackId, previousTrackId;
     private long pressAt = -PRESS_WINDOW_MS, lastChangeAt = -BURST_MS;
     private boolean pressBack;
-    private boolean flipWaiting, flipFirstHalf, flipBackwards, hasPendingArt;
+    /** Out phase running; texts (and the cover, if it came) come in at its end. */
+    private boolean flipFirstHalf;
+    /** Texts are in, the cover is hidden until the new one arrives (or FLIP_WAIT_MS). */
+    private boolean awaitingArt;
+    private boolean flipBackwards, hasPendingArt, textsIn, artIn;
     private Bitmap pendingArt;
-    private final Runnable flipTimeout = this::startFlip;
+    private final Runnable artTimeout = this::onArtTimeout;
+
+    private void onArtTimeout() {
+        awaitingArt = false;
+        animateArtIn(); // no new cover came: the current one comes back
+    }
 
     /**
      * Identity of the current track (e.g. title + artist, or the file). When it changes while the
@@ -271,17 +280,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
                 + oneLine(id) + "] previous [" + oneLine(prevSeen) + "] shown " + isShown());
         if (!isShown() || getWindowToken() == null) return;
         if (burst && flipRunning) return; // more of the same change: the running animation carries on
-        finishFlip();
-        flipRunning = true;
-        // The old texts leave as pictures (the views get the new texts right after this call).
-        addGhost(title);
-        addGhost(subtitle);
-        title.setAlpha(0f);
-        subtitle.setAlpha(0f);
-        flipWaiting = true;
-        hasPendingArt = false;
-        if (art.getVisibility() == VISIBLE) postDelayed(flipTimeout, FLIP_WAIT_MS);
-        else startFlip();
+        startFlip();
     }
 
     /** The card's ⏮ (back = true) or ⏭ was pressed: the change it causes runs that way. */
@@ -326,25 +325,47 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
      * while they fade away; at the half-way point the new ones come in the opposite way while
      * fading in. "dir" is -1 after ⏮, so the motion runs backwards.
      */
+    /**
+     * Starts the out phase at once, also while an earlier change is still animating (quick
+     * skipping): the cover and texts leave from wherever they are, no jump to the end first.
+     */
     private void startFlip() {
-        if (!flipWaiting) return;
-        flipWaiting = false;
+        removeCallbacks(flipHalfway);
+        removeCallbacks(flipDone);
+        removeCallbacks(artTimeout);
+        flipRunning = true;
         flipFirstHalf = true;
+        awaitingArt = false;
+        textsIn = false;
+        artIn = false;
+        hasPendingArt = false;
+        pendingArt = null;
         flipKind = HostStyle.trackAnimation();
         flipDir = flipBackwards ? -1f : 1f;
+        boolean none = flipKind == HostStyle.TRACK_NONE;
         // While the cover turns, no clipping to its rounded outline: on the head unit's GPU a view
         // clipped to its outline is not drawn at all while it has a 3D rotation.
         art.setClipToOutline(false);
-        boolean none = flipKind == HostStyle.TRACK_NONE;
-        List<View> out = new ArrayList<>(ghosts);
-        if (art.getVisibility() == VISIBLE && !none) out.add(art);
+        // The old texts leave as pictures, as they are on screen now (the views get the new texts
+        // right after this call and stay hidden until the half-way point).
+        List<View> out = new ArrayList<>();
+        for (TextView t : new TextView[]{title, subtitle}) {
+            View g = addGhost(t);
+            if (g != null) out.add(g);
+            t.animate().cancel();
+            resetTransform(t);
+            t.setAlpha(0f);
+        }
+        art.animate().cancel();
+        if (art.getVisibility() == VISIBLE && art.getAlpha() > 0.01f && !none) out.add(art);
+        long outMs = none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS;
         for (View v : out) {
             int layer = layerOf(v);
-            animateOut(v, depth(layer), v.animate().alpha(0f).setDuration(none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS)
+            animateOut(v, depth(layer), v.animate().alpha(0f).setDuration(outMs)
                     .setStartDelay(layer * STAGGER_MS)
                     .setInterpolator(new android.view.animation.AccelerateInterpolator()));
         }
-        postDelayed(flipHalfway, (none ? FLIP_OUT_MS / 2 : FLIP_OUT_MS) + 2 * STAGGER_MS);
+        postDelayed(flipHalfway, outMs + 2 * STAGGER_MS);
     }
 
     private final Runnable flipHalfway = this::onFlipHalfway;
@@ -352,31 +373,61 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     private void onFlipHalfway() {
         flipFirstHalf = false;
-        if (hasPendingArt) applyArt(pendingArt);
-        hasPendingArt = false;
-        pendingArt = null;
         removeGhosts();
         boolean none = flipKind == HostStyle.TRACK_NONE;
-        List<View> in = new ArrayList<>();
-        in.add(title);
-        in.add(subtitle);
-        if (!none) in.add(art);
-        for (View v : in) {
-            int layer = layerOf(v);
-            resetTransform(v);
-            v.setAlpha(0f);
-            if (!none) prepareIn(v, depth(layer));
-            v.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
-                    .setDuration(FLIP_IN_MS).setStartDelay(layer * STAGGER_MS)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        for (View v : new View[]{title, subtitle}) animateIn(v, none);
+        if (hasPendingArt) {
+            hasPendingArt = false;
+            Bitmap bm = pendingArt;
+            pendingArt = null;
+            applyArt(bm);
+            animateArtIn();
+        } else if (art.getVisibility() == VISIBLE && !none) {
+            // The new cover is not there yet (Spotify sends it 0.3-0.6 s after the title): the
+            // texts come in now, the cover when it arrives.
+            art.setAlpha(0f);
+            awaitingArt = true;
+            postDelayed(artTimeout, FLIP_WAIT_MS);
+        } else {
+            animateArtIn();
         }
         postDelayed(flipDone, FLIP_IN_MS + 2 * STAGGER_MS);
     }
 
-    private void onFlipDone() {
+    private void animateIn(View v, boolean none) {
+        int layer = layerOf(v);
+        resetTransform(v);
+        v.setAlpha(0f);
+        if (!none) prepareIn(v, depth(layer));
+        v.animate().rotationX(0).rotationY(0).scaleX(1f).scaleY(1f).translationX(0).alpha(1f)
+                .setDuration(FLIP_IN_MS).setStartDelay(layer * STAGGER_MS)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    private void animateArtIn() {
+        if (flipKind == HostStyle.TRACK_NONE || art.getVisibility() != VISIBLE) {
+            resetTransform(art);
+        } else {
+            animateIn(art, false);
+        }
+        removeCallbacks(artInDone);
+        postDelayed(artInDone, FLIP_IN_MS);
+    }
+
+    private final Runnable artInDone = this::onArtInDone;
+
+    private void onArtInDone() {
+        artIn = true;
         art.setClipToOutline(true);
-        flipRunning = false;
-        for (View v : new View[]{art, title, subtitle}) v.resetPivot();
+        art.resetPivot();
+        if (textsIn) flipRunning = false;
+    }
+
+    private void onFlipDone() {
+        textsIn = true;
+        title.resetPivot();
+        subtitle.resetPivot();
+        if (artIn) flipRunning = false;
     }
 
     private int flipKind;
@@ -418,7 +469,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
                 a.translationX(-v.getWidth() * 0.35f * dir);
                 break;
             case HostStyle.TRACK_SWING:
-                v.setPivotX(flipDir > 0 ? 0 : v.getWidth()); // hinge on the left (⏮: on the right)
+                // Hinge on the left (⏮: on the right); a door still turning keeps its hinge.
+                if (v.getRotationY() == 0) v.setPivotX(flipDir > 0 ? 0 : v.getWidth());
                 a.rotationY(80 * dir);
                 break;
             case HostStyle.TRACK_NONE:
@@ -461,8 +513,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     /** A picture of a text view as it is now, drawn over the card where the view is. */
-    private void addGhost(TextView v) {
-        if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0 || v.length() == 0) return;
+    private View addGhost(TextView v) {
+        if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0 || v.length() == 0
+                || v.getAlpha() < 0.01f) return null;
         Bitmap bm = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(bm));
         ImageView g = new ImageView(getContext());
@@ -471,8 +524,20 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         g.setCameraDistance(10000 * density);
         g.measure(exactly(v.getWidth()), exactly(v.getHeight()));
         g.layout(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
+        // Where the text is right now (also half-way through coming in).
+        g.setAlpha(v.getAlpha());
+        g.setRotationX(v.getRotationX());
+        g.setRotationY(v.getRotationY());
+        g.setScaleX(v.getScaleX());
+        g.setScaleY(v.getScaleY());
+        g.setTranslationX(v.getTranslationX());
+        if (v.isPivotSet()) {
+            g.setPivotX(v.getPivotX());
+            g.setPivotY(v.getPivotY());
+        }
         getOverlay().add(g);
         ghosts.add(g);
+        return g;
     }
 
     private void removeGhosts() {
@@ -495,12 +560,13 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /** Ends a running animation at once (new change, or the card left the screen). */
     private void finishFlip() {
-        removeCallbacks(flipTimeout);
+        removeCallbacks(artTimeout);
         removeCallbacks(flipHalfway);
         removeCallbacks(flipDone);
+        removeCallbacks(artInDone);
         boolean apply = hasPendingArt;
         Bitmap bm = pendingArt;
-        flipWaiting = false;
+        awaitingArt = false;
         flipFirstHalf = false;
         flipRunning = false;
         hasPendingArt = false;

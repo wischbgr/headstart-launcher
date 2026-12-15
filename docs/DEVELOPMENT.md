@@ -69,14 +69,16 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   bottom), so progress and controls stay put whatever the track, with a soft shadow over its lower edge, then progress and the controls centred
   below. Otherwise the normal layout.
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
-  title + artist); when it changes on a visible card the cover and the texts leave while fading away (260 ms;
-  the old texts as pictures in the card's overlay), then the new ones come in the opposite way while fading in
-  (320 ms). Parallax: the cover leads and moves the most, the title follows 45 ms later moving 70 %, the subtitle
+  title + artist); when it changes on a visible card the cover and the texts leave at once while fading away
+  (260 ms; the old texts as pictures in the card's overlay), then the new texts come in the opposite way while fading
+  in (320 ms) and the new cover as soon as it arrives (it stays hidden until then, at most 900 ms, then the current
+  one comes back). A change during an animation (quick skipping) starts the next one from wherever the cover and
+  texts are, without a jump. Parallax: the cover leads and moves the most, the title follows 45 ms later moving 70 %, the subtitle
   another 45 ms later moving 45 %. How it moves is chosen in Settings → Dashboard
   (`HostStyle.trackAnimation()`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
   shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
-  or None (instant cover, text still fades; waits up to 900 ms for a cover still loading; Media apps hands on a new track's cover even if it is the same picture) and title/subtitle fade back in; without a cover only the
-  text fades. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
+  or None (instant cover, text still fades). Media apps hands on a new track's cover even if it is the same
+  picture. Without a cover only the text moves. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
   the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
   app), else forwards; a second change within 1.2 s without a new press (metadata arriving in pieces) keeps the first one's
   direction; a new press always starts a new animation (quick skipping ends the running one).
