@@ -268,6 +268,9 @@ public class ClockWidgetView extends LinearLayout implements StyleableWidget, Co
   `applySettings()` are caught and logged; the widget then has no settings.
 - `WidgetCardView` offers `setCoverShown`, `setProgressShown` (the tall cover layout keeps the bar's place
   either way, so the controls don't move) and `setTrackAnimation` for card widgets.
+- `WidgetCardView.setProgress` glides: a small step forward (< 10 %, reports 0.2–3 s apart) moves linearly from
+  the bar's position to the new value over the time since the last report × 1.15, so playback progress moves
+  every frame instead of once a second; new tracks and seeking jump. Frames are drawn only while it glides.
 
 The settings of Headstart's widgets (defaults first):
 

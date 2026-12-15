@@ -64,6 +64,16 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     private float progress = -1f;
     private boolean showProgress;
+    /**
+     * Smooth progress: a small step forward (playback, reported about once a second) glides
+     * linearly from the bar's current position to the new value over the time since the last
+     * report plus 15 %, so it keeps moving until the next report comes. Other changes (new track,
+     * seeking) jump. Frames are drawn only while it glides.
+     */
+    private float glideFrom = -1f;
+    private long glideStart, glideMs, progressSetAt;
+    private static final float GLIDE_MAX_STEP = 0.1f;
+    private static final long GLIDE_MIN_MS = 200, GLIDE_MAX_MS = 3000;
     private ComponentName openTarget;
     private String openPackage;
 
@@ -179,9 +189,29 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             requestLayout();
         }
         if (progress != p) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            long interval = now - progressSetAt;
+            float shown = shownProgress(now);
+            boolean glide = progress >= 0 && p > shown && p - shown < GLIDE_MAX_STEP
+                    && interval >= GLIDE_MIN_MS && interval <= GLIDE_MAX_MS;
+            glideFrom = glide ? shown : -1f;
+            glideStart = now;
+            glideMs = Math.round(interval * 1.15f);
             progress = p;
             invalidate();
         }
+        progressSetAt = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+    }
+
+    /** The bar's position now: on the way from glideFrom to progress, or progress. */
+    private float shownProgress(long now) {
+        if (glideFrom < 0 || progress < 0) return progress;
+        float t = (now - glideStart) / (float) Math.max(1, glideMs);
+        if (t >= 1f) {
+            glideFrom = -1f;
+            return progress;
+        }
+        return glideFrom + (progress - glideFrom) * Math.max(0f, t);
     }
 
     protected void setArt(Bitmap bm) {
@@ -748,9 +778,11 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         if (showProgress && progress >= 0 && progressRect.width() > 0) {
+            float shown = shownProgress(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+            if (glideFrom >= 0) postInvalidateOnAnimation(); // still gliding: next frame
             float pr = progressRect.height() / 2f;
             canvas.drawRoundRect(progressRect, pr, pr, progressBg);
-            float right = progressRect.left + progressRect.width() * Math.min(1f, progress);
+            float right = progressRect.left + progressRect.width() * Math.min(1f, shown);
             if (right > progressRect.left) {
                 canvas.drawRoundRect(progressRect.left, progressRect.top, right, progressRect.bottom, pr, pr, progressFg);
             }
