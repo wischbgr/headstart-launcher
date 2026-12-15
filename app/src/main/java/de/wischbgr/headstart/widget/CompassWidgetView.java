@@ -8,14 +8,26 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.location.Location;
 
+import java.util.Arrays;
+import java.util.List;
+
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 
 /**
  * Heading of travel (GPS bearing, so only while moving): a compass rose that turns so the marker
  * at the top shows the heading. Wide widgets show the direction as text next to the rose,
  * otherwise the degrees sit in the middle of it. Standing still keeps the last heading.
+ * Settings: text (direction, degrees or both) and rose (turns with the heading, or north up
+ * with the marker moving round the ring).
  */
-public class CompassWidgetView extends DriveWidgetView {
+public class CompassWidgetView extends DriveWidgetView implements ConfigurableWidget {
+
+    private static final String K_TEXT = "text", K_ROSE = "rose";
+    private static final String TEXT_DIR = "dir", TEXT_DEG = "deg", TEXT_BOTH = "both";
+    private static final String ROSE_TURNS = "turns", ROSE_NORTH = "north";
 
     private static final float MIN_KMH = 3f;
     private static final String[] DIRS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
@@ -29,6 +41,8 @@ public class CompassWidgetView extends DriveWidgetView {
     private final Paint marker = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path markerPath = new Path();
     private final RectF textArea = new RectF();
+    private String textMode = TEXT_BOTH;
+    private boolean northUp;
 
     public CompassWidgetView(Context context) {
         super(context, R.drawable.ic_compass, R.string.builtin_compass, 0xFFAB47BC);
@@ -37,6 +51,27 @@ public class CompassWidgetView extends DriveWidgetView {
         letters.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         letters.setTextAlign(Paint.Align.CENTER);
         marker.setColor(tint);
+    }
+
+    @Override
+    public List<WidgetSetting> settings() {
+        Context c = getContext();
+        return Arrays.asList(
+                WidgetSetting.choice(K_TEXT, c.getText(R.string.compass_text),
+                        new String[]{TEXT_DIR, TEXT_DEG, TEXT_BOTH},
+                        new CharSequence[]{c.getText(R.string.compass_text_dir), c.getText(R.string.compass_text_deg),
+                                c.getText(R.string.compass_text_both)}, TEXT_BOTH),
+                WidgetSetting.choice(K_ROSE, c.getText(R.string.compass_rose),
+                        new String[]{ROSE_TURNS, ROSE_NORTH},
+                        new CharSequence[]{c.getText(R.string.compass_rose_turns),
+                                c.getText(R.string.compass_rose_north)}, ROSE_TURNS));
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        textMode = values.choice(K_TEXT);
+        northUp = ROSE_NORTH.equals(values.choice(K_ROSE));
+        invalidate();
     }
 
     @Override
@@ -60,21 +95,26 @@ public class CompassWidgetView extends DriveWidgetView {
 
         int d = Math.round(deg) % 360;
         String degrees = known ? d + "°" : "--";
+        String dir = known ? DIRS[Math.round(deg / 45f) % 8] : "--";
+        boolean showDir = !TEXT_DEG.equals(textMode);
         if (wide) {
             textArea.set(cx + rad + 10 * density, body.top, body.right, body.bottom);
-            String dir = known ? DIRS[Math.round(deg / 45f) % 8] : "--";
             String line = problem != null ? problem
-                    : !moving ? getContext().getString(R.string.drive_standing) : degrees;
-            drawValue(c, textArea, dir, "", "NW", line, !live);
+                    : !moving ? getContext().getString(R.string.drive_standing)
+                    : TEXT_BOTH.equals(textMode) ? degrees : null;
+            drawValue(c, textArea, showDir ? dir : degrees, "", showDir ? "NW" : "888°", line, !live);
         } else {
             float in = rad * 0.36f;
             textArea.set(cx - in, cy - in * 0.6f, cx + in, cy + in * 0.6f);
-            drawValue(c, textArea, degrees, "", "888°", null, !live);
+            boolean dirOnly = TEXT_DIR.equals(textMode);
+            drawValue(c, textArea, dirOnly ? dir : degrees, "", dirOnly ? "NW" : "888°", null, !live);
         }
         return known && heading.animating(now);
     }
 
-    private void drawRose(Canvas c, float cx, float cy, float rad, float deg) {
+    /** North up: the rose stands still and the marker moves round to the heading. */
+    private void drawRose(Canvas c, float cx, float cy, float rad, float heading) {
+        float deg = northUp ? 0f : heading;
         float stroke = Math.max(1.5f, rad * 0.035f);
         ring.setColor(fg3);
         ring.setStrokeWidth(stroke);
@@ -106,7 +146,11 @@ public class CompassWidgetView extends DriveWidgetView {
             c.drawText(CARDINAL[i], x, y, letters);
         }
 
-        // Fixed marker at the top: the heading.
+        // Marker: at the top (the rose turns), or round the ring at the heading (north up).
+        if (northUp) {
+            c.save();
+            c.rotate(heading, cx, cy);
+        }
         float mw = rad * 0.13f, mh = rad * 0.16f, top = cy - rad - stroke * 0.5f;
         markerPath.rewind();
         markerPath.moveTo(cx - mw, top);
@@ -114,5 +158,6 @@ public class CompassWidgetView extends DriveWidgetView {
         markerPath.lineTo(cx, top + mh);
         markerPath.close();
         c.drawPath(markerPath, marker);
+        if (northUp) c.restore();
     }
 }

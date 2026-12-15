@@ -9,6 +9,7 @@ import android.location.Location;
 import android.util.Log;
 
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.plugin.WidgetSetting;
 
 /**
  * Base of the driving widgets (speed, altitude, heading, trip): a {@link PanelWidgetView} fed by
@@ -79,6 +80,15 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
     @Override
     public void onStatus() {
         invalidate();
+    }
+
+    static final String K_UNIT = "unit";
+    static final String UNIT_METRIC = "metric", UNIT_IMPERIAL = "imperial";
+
+    /** The unit setting of a widget: metric or imperial, shown with the widget's unit names. */
+    static WidgetSetting unitSetting(Context c, String metric, String imperial) {
+        return WidgetSetting.choice(K_UNIT, c.getText(R.string.set_unit),
+                new String[]{UNIT_METRIC, UNIT_IMPERIAL}, new CharSequence[]{metric, imperial}, UNIT_METRIC);
     }
 
     static long glideMs(long animMs) {

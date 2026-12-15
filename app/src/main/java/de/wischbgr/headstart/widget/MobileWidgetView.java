@@ -22,10 +22,14 @@ import android.telephony.TelephonyManager;
 import android.util.Log;
 import android.view.animation.DecelerateInterpolator;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 
 /**
  * Mobile reception of the unit's own modem: signal bars, network generation (5G/4G/3G/2G),
@@ -34,7 +38,10 @@ import de.wischbgr.headstart.R;
  * Says "No SIM", "SIM locked", "Airplane mode" or "No service" instead. Needs no permission.
  * Tap opens the mobile network settings.
  */
-public class MobileWidgetView extends PanelWidgetView {
+public class MobileWidgetView extends PanelWidgetView implements ConfigurableWidget {
+
+    private static final String K_VALUE = "value", K_OPERATOR = "operator";
+    private static final String VALUE_DBM = "dbm", VALUE_PCT = "pct", VALUE_OFF = "off";
 
     private static final String TAG = "MobileWidget";
     private static final int UNAVAILABLE = Integer.MAX_VALUE;
@@ -57,6 +64,10 @@ public class MobileWidgetView extends PanelWidgetView {
     private int dataState = TelephonyManager.DATA_UNKNOWN;
     private int dataType = TelephonyManager.NETWORK_TYPE_UNKNOWN;
     private boolean listening;
+    private String valueMode = VALUE_DBM;
+    private boolean showOperator = true;
+    /** Generation of the cell the signal power comes from: sets the dBm range for the percentage. */
+    private boolean lteRange;
 
     private final PhoneStateListener phoneListener = new PhoneStateListener() {
         @Override
@@ -70,6 +81,7 @@ public class MobileWidgetView extends PanelWidgetView {
                 if (c instanceof CellSignalStrengthLte) rawDbm = ((CellSignalStrengthLte) c).getRsrp();
                 if (rawDbm == UNAVAILABLE) rawDbm = c.getDbm();
                 signalGen = generation(c);
+                lteRange = c instanceof CellSignalStrengthLte || c instanceof CellSignalStrengthNr;
             }
             update(true);
         }
@@ -99,6 +111,33 @@ public class MobileWidgetView extends PanelWidgetView {
         super(context, R.drawable.ic_signal, R.string.builtin_mobile, 0xFF5C6BC0);
         tm = context.getSystemService(TelephonyManager.class);
         barPaint.setStyle(Paint.Style.FILL);
+    }
+
+    @Override
+    public List<WidgetSetting> settings() {
+        Context c = getContext();
+        return Arrays.asList(
+                WidgetSetting.choice(K_VALUE, c.getText(R.string.mobile_value),
+                        new String[]{VALUE_DBM, VALUE_PCT, VALUE_OFF},
+                        new CharSequence[]{"dBm", c.getText(R.string.mobile_value_pct), c.getText(R.string.set_hidden)},
+                        VALUE_DBM),
+                WidgetSetting.onOff(K_OPERATOR, c.getText(R.string.mobile_operator), true));
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        valueMode = values.choice(K_VALUE);
+        showOperator = values.isOn(K_OPERATOR);
+        invalidate();
+    }
+
+    /**
+     * Signal power as a percentage of the usable range: LTE/5G RSRP -140..-44 dBm, other
+     * networks -113..-51 dBm.
+     */
+    private int percent(float dBm) {
+        float lo = lteRange ? -140f : -113f, hi = lteRange ? -44f : -51f;
+        return Math.round(clamp((dBm - lo) / (hi - lo), 0f, 1f) * 100);
     }
 
     @Override
@@ -178,9 +217,10 @@ public class MobileWidgetView extends PanelWidgetView {
         } else {
             gen = dataState == TelephonyManager.DATA_CONNECTED && generation(dataType) != null
                     ? generation(dataType) : signalGen != null ? signalGen : "--";
-            String op = tm.getNetworkOperatorName();
-            String power = dbm.hasValue()
-                    ? String.format(Locale.getDefault(), "%d dBm", Math.round(dbm.value(now))) : null;
+            String op = showOperator ? tm.getNetworkOperatorName() : null;
+            String power = !dbm.hasValue() || VALUE_OFF.equals(valueMode) ? null
+                    : VALUE_PCT.equals(valueMode) ? percent(dbm.value(now)) + " %"
+                    : String.format(Locale.getDefault(), "%d dBm", Math.round(dbm.value(now)));
             line = op == null || op.isEmpty() ? power : power == null ? op : op + " · " + power;
             dim = dataState != TelephonyManager.DATA_CONNECTED;
         }

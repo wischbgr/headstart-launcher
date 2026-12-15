@@ -14,17 +14,25 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.plugin.ConfigurableWidget;
 import de.wischbgr.headstart.plugin.WidgetCardView;
+import de.wischbgr.headstart.plugin.WidgetSetting;
+import de.wischbgr.headstart.plugin.WidgetSettings;
 
 /**
  * GPS status: fix accuracy and satellites (used / in view), from Android's location service.
- * Speed and heading have their own widgets. Needs the location permission: without it the card
- * asks for it on tap.
+ * Speed and heading have their own widgets. Setting: which of the two is the big line. Needs the
+ * location permission: without it the card asks for it on tap.
  */
-public class GpsWidgetView extends WidgetCardView {
+public class GpsWidgetView extends WidgetCardView implements ConfigurableWidget {
+
+    private static final String K_BIG = "big";
+    private static final String BIG_ACCURACY = "accuracy", BIG_SATS = "sats";
 
     private static final String TAG = "GpsWidget";
     private static final int REQ_LOCATION = 0x6750;
@@ -40,6 +48,7 @@ public class GpsWidgetView extends WidgetCardView {
     private Location last;
     private long lastFixAt;
     private int used, inView;
+    private boolean satsBig;
 
     private final LocationListener locationListener = new LocationListener() {
         @Override
@@ -95,6 +104,21 @@ public class GpsWidgetView extends WidgetCardView {
         super(context, R.drawable.ic_satellite, 0xFF26A69A);
         lm = context.getSystemService(LocationManager.class);
         setCaption(context.getString(R.string.builtin_gps));
+    }
+
+    @Override
+    public List<WidgetSetting> settings() {
+        Context c = getContext();
+        return Collections.singletonList(WidgetSetting.choice(K_BIG, c.getText(R.string.gps_big),
+                new String[]{BIG_ACCURACY, BIG_SATS},
+                new CharSequence[]{c.getText(R.string.gps_big_accuracy), c.getText(R.string.gps_big_sats)},
+                BIG_ACCURACY));
+    }
+
+    @Override
+    public void applySettings(WidgetSettings values) {
+        satsBig = BIG_SATS.equals(values.choice(K_BIG));
+        refresh();
     }
 
     private boolean permitted() {
@@ -187,10 +211,11 @@ public class GpsWidgetView extends WidgetCardView {
         boolean fresh = last != null && SystemClock.elapsedRealtime() - lastFixAt < 5000;
         String sats = c.getString(R.string.car_gps_sats, used, inView);
         if (fresh) {
-            setTitle(last.hasAccuracy()
+            String accuracy = last.hasAccuracy()
                     ? String.format(Locale.getDefault(), "±%.0f m", last.getAccuracy())
-                    : c.getString(R.string.car_gps_fix));
-            setSubtitle(sats);
+                    : c.getString(R.string.car_gps_fix);
+            setTitle(satsBig ? sats : accuracy);
+            setSubtitle(satsBig ? accuracy : sats);
             setCaption(c.getString(R.string.builtin_gps));
             boolean good = last.hasAccuracy() && last.getAccuracy() <= GOOD_ACCURACY_M;
             setHeaderColor(good ? GREEN : YELLOW, true);

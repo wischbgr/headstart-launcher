@@ -16,6 +16,7 @@ import java.util.List;
  */
 public final class TripCounter {
 
+    /** Default for {@link #setAutoResetMs}: two hours. */
     static final long AUTO_RESET_MS = 120 * 60 * 1000L;
     private static final float MAX_ACCURACY_M = 25f;
     private static final float MOVING_MPS = 1.0f; // 3.6 km/h
@@ -45,6 +46,7 @@ public final class TripCounter {
     private long lastMove;
     private long savedAt;
     private Location prev;
+    private long autoResetMs = AUTO_RESET_MS;
 
     private TripCounter(Context app) {
         sp = app.getSharedPreferences("trip", Context.MODE_PRIVATE);
@@ -71,10 +73,19 @@ public final class TripCounter {
         return start;
     }
 
-    /** Starts a new trip if the car hasn't moved for {@link #AUTO_RESET_MS}. */
+    /**
+     * After how long without moving a new trip starts by itself; 0: never. The Trip widget's
+     * setting (there is one counter: with several Trip widgets, the last one set wins).
+     */
+    public void setAutoResetMs(long ms) {
+        autoResetMs = ms;
+        checkAutoReset();
+    }
+
+    /** Starts a new trip if the car hasn't moved for the auto-reset time. */
     public void checkAutoReset() {
         long now = System.currentTimeMillis();
-        if (lastMove > 0 && now - lastMove >= AUTO_RESET_MS) reset();
+        if (autoResetMs > 0 && lastMove > 0 && now - lastMove >= autoResetMs) reset();
     }
 
     public void reset() {
