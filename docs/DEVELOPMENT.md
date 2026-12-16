@@ -206,8 +206,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
 
 - **App window** (`embed/`, kind `app_window`, Android 10 + root only): another app running inside a card,
-  fully usable by touch. Settings: the app (`WidgetSetting.app`, plugin API 5) and the DPI the app sees (120–240 in steps of 8,
-  default 168; the unit's screen has 240: lower shows more of the app, smaller). How it works:
+  fully usable by touch. Settings: the app (`WidgetSetting.app`, plugin API 5) and the DPI the app sees (120 up to at least 240 in steps of 8,
+  default the screen's own density, 240 on the unit: lower shows more of the app, smaller, but the app has more to draw;
+  at 168 Device Info scrolled at 40 fps in a card instead of 80). How it works:
   - Each card gets a hidden screen (a virtual display, flags PUBLIC | OWN_CONTENT_ONLY | DESTROY_CONTENT_ON_REMOVAL).
     Its content is drawn into a container layer under the card's `SurfaceView` (`IWindowSession.reparentDisplayContent`,
     as the platform's `ActivityView` does), and Android routes touches into it by itself (a portal input window)

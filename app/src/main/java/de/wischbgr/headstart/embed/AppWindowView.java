@@ -3,6 +3,7 @@ package de.wischbgr.headstart.embed;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.Region;
@@ -73,7 +74,7 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
     private AppWindows.Slot slot;
     private String component = "";
     /** Screen density the app sees: lower shows more of it, smaller. */
-    private int dpi = 168;
+    private int dpi = screenDpi();
     private boolean surfaceReady;
     /** What the screen was last attached to: attaching again only when one of them changes. */
     private int attachedDisplay = -1;
@@ -130,7 +131,19 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         Context c = getContext();
         return Arrays.asList(
                 WidgetSetting.app(K_APP, c.getText(R.string.app_window_app)),
-                WidgetSetting.slider(K_DPI, c.getText(R.string.app_window_dpi), 120, 240, 8, 168, ""));
+                WidgetSetting.slider(K_DPI, c.getText(R.string.app_window_dpi), DPI_MIN,
+                        Math.max(240, screenDpi()), DPI_STEP, screenDpi(), ""));
+    }
+
+    private static final int DPI_MIN = 120, DPI_STEP = 8;
+
+    /**
+     * The screen's own density, on the slider's steps: the default, so apps look as they do full screen.
+     * A lower DPI fits more of the app into the card, but it also has more to draw (fewer frames for heavy apps).
+     */
+    private static int screenDpi() {
+        int screen = Resources.getSystem().getDisplayMetrics().densityDpi;
+        return DPI_MIN + Math.max(0, Math.round((screen - DPI_MIN) / (float) DPI_STEP)) * DPI_STEP;
     }
 
     @Override
