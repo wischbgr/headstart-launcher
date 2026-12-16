@@ -227,6 +227,11 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - An app is in one place only. The card starts its app the first time; opened full screen (Headstart's drawer and
     dashboard icons move it out of the card first, see `AppWindows.openFullScreen`), the card says so and a tap brings
     it back; closed (Back inside the card), a tap starts it again.
+  - Speed: the app's layers must stay plain for the unit's hardware composer (MediaTek HWC). Rounded corners
+    (`SurfaceView.setCornerRadius`) or the colour layer behind an opaque SurfaceView make SurfaceFlinger compose
+    with the GPU: with a Google Maps card Headstart's median frame went from 12 to 32 ms (99 % janky). So the
+    surface is TRANSLUCENT (no colour layer) and square; the card's corners only round its own background.
+    The screen is attached again only when the display, window or surface changes.
   - Not used: an APatch module. Making Headstart a privileged app gives ACTIVITY_EMBEDDING, which only helps apps
     that declare `allowEmbedded`; the permission that would help (INTERNAL_SYSTEM_WINDOW) is signature-only.
 

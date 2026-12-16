@@ -4,7 +4,6 @@ import android.graphics.Region;
 import android.os.Build;
 import android.util.Log;
 import android.view.SurfaceControl;
-import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewParent;
 
@@ -22,7 +21,7 @@ final class Hidden {
 
     private static Boolean ready;
     private static Method getWindowSession, updateTapExcludeRegion;
-    private static Method setContainerLayer, setCornerRadius, subtractObscuredTouchableRegion;
+    private static Method setContainerLayer, subtractObscuredTouchableRegion;
     private static Field attachInfo, attachInfoWindow;
 
     /** Android 10 only: the helper relies on its window manager calls, and 11 changed them. */
@@ -44,8 +43,7 @@ final class Hidden {
             attachInfo.setAccessible(true);
             attachInfoWindow = Class.forName("android.view.View$AttachInfo").getDeclaredField("mWindow");
             attachInfoWindow.setAccessible(true);
-            // Nice to have: without them the corners are square and views above the card pass touches on.
-            setCornerRadius = optional(SurfaceView.class, "setCornerRadius", float.class);
+            // Nice to have: without it views above the card pass touches on.
             subtractObscuredTouchableRegion = optional(ViewParent.class, "subtractObscuredTouchableRegion",
                     Region.class, View.class);
             ready = true;
@@ -117,15 +115,6 @@ final class Hidden {
             subtractObscuredTouchableRegion.invoke(p, region, v);
         } catch (ReflectiveOperationException | RuntimeException e) {
             Log.w(TAG, "subtractObscuredTouchableRegion", e);
-        }
-    }
-
-    static void setCornerRadius(SurfaceView sv, float radius) {
-        if (setCornerRadius == null) return;
-        try {
-            setCornerRadius.invoke(sv, radius);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(TAG, "setCornerRadius", e);
         }
     }
 

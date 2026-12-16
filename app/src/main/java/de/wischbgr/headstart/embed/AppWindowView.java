@@ -75,6 +75,9 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
     /** Screen density the app sees: lower shows more of it, smaller. */
     private int dpi = 168;
     private boolean surfaceReady;
+    /** What the screen was last attached to: attaching again only when one of them changes. */
+    private int attachedDisplay = -1;
+    private Object attachedWindow, attachedParent;
     /** applySettings ran: until then the app is unknown (and must not replace the slot's app). */
     private boolean configured;
     private State state;
@@ -85,6 +88,9 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         density = getResources().getDisplayMetrics().density;
         surface = new SurfaceView(context);
         surface.getHolder().addCallback(surfaceCallback);
+        // Not opaque: an opaque SurfaceView gets a colour layer behind it, which this unit's
+        // hardware composer can't show, so the GPU would have to compose the screen.
+        surface.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
         addView(surface, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         message = new LinearLayout(context);
@@ -150,7 +156,8 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
             }
         });
         setClipToOutline(true);
-        if (Hidden.supported()) Hidden.setCornerRadius(surface, r);
+        // The app itself stays square: rounded corners on its layers (SurfaceView.setCornerRadius)
+        // make the hardware composer hand the whole screen to the GPU, and frames took 3× as long.
         messageText.setTextColor(style.textColor(0xDD));
     }
 
@@ -208,6 +215,10 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         Object window = Hidden.window(this);
         SurfaceControl parent = surface.getSurfaceControl();
         if (!(window instanceof IBinder) || parent == null) return;
+        if (slot.displayId == attachedDisplay && window == attachedWindow && parent == attachedParent
+                && slot.container != null) {
+            return; // unchanged
+        }
         if (slot.container == null) {
             slot.container = Hidden.containerLayer("Headstart app window", parent);
             if (slot.container == null) return;
@@ -223,11 +234,14 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         args.putBinder("window", (IBinder) window);
         args.putParcelable("container", slot.container);
         try {
-            helper.attach(slot.displayId, args);
+            if (!helper.attach(slot.displayId, args)) return;
             helper.setDisplayState(slot.displayId, true);
         } catch (RemoteException e) {
             return;
         }
+        attachedDisplay = slot.displayId;
+        attachedWindow = window;
+        attachedParent = parent;
         sentLocation[0] = Integer.MIN_VALUE; // send the location again
         updateTouch();
     }
@@ -247,6 +261,7 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
             surfaceReady = false;
+            attachedParent = null;
             IEmbedHelper helper = HelperClient.get();
             if (slot != null && slot.displayId >= 0 && helper != null) {
                 try {
