@@ -31,7 +31,7 @@ final class Covers {
 
     /**
      * Decoded at a power-of-two fraction (cheap, while decoding) that still covers the card's larger
-     * side: the card shrinks it the rest of the way to the cover's place.
+     * side, so a huge image file doesn't fill the memory.
      */
     static void load(View view, String source, Result result) {
         Context app = view.getContext().getApplicationContext();

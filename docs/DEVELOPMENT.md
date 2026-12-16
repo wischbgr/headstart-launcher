@@ -80,11 +80,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
   Cover art sits left of the text: as tall as the text area, at most 40 % of its width, left out below 40 dp.
-  `setArt` takes covers of any size (plugin API 6): on a background thread the card skips the same picture again
-  (except while a track change waits for its cover) and shrinks it to the size it is shown at, never larger
-  (halving step by step, then the rest, so detail stays clean; `prepareToDraw` starts the GPU upload there). When
-  the cover's place changes (hero layout, resized card) it shrinks the original again. The ZiQi cards hand over
-  the app's own bitmap; covers from files/URIs are only decoded at a power-of-two fraction covering the card.
+  `setArt` shows covers as they come, unscaled (plugin API 6): the ZiQi cards hand over the app's own bitmap
+  (Spotify's are about 640 px); on a background thread the card skips the same picture again (except while a
+  track change waits for its cover). Covers from files/URIs are decoded at a power-of-two fraction covering the card.
   Cards may allow the **hero** layout (`setHeroArt(true)`; Radio, Media apps, Music and Bluetooth music do). On a card at
   least ¾ as high as wide and ≥ 200 dp it fixes the positions: label top left, texts in a fixed slot, progress and
   controls below, also without a cover (then no pill, no shadow), so the Audio stack's cards all line up. With a cover, the cover spans the top (62 % of the height), cropped from the top (only
@@ -282,7 +280,7 @@ like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.head
   `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
 - **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
   `apiVersion()` returns the `PluginApi.VERSION` it was built with; Headstart loads plugins from
-  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 covers of any size; 3 still loads).
+  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 setArt skips repeated covers; 3 still loads).
 - Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
 - Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
   they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).

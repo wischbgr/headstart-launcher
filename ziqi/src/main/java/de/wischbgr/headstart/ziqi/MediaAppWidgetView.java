@@ -461,8 +461,8 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     }
 
     /**
-     * Cover art as the app hands it over: the card shrinks it to its place and skips the same picture
-     * again, both in the background (each metadata read is a new Bitmap object, also for the same cover).
+     * Cover art as the app hands it over: the card skips the same picture again in the background
+     * (each metadata read is a new Bitmap object, also for the same cover).
      */
     private void showArt(Bitmap b) {
         if (b == artSource) return;

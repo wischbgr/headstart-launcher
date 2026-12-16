@@ -12,7 +12,7 @@ public final class PluginApi {
      * between {@link #MIN_VERSION} and its own VERSION (an older Headstart ignores newer plugins).
      * 4: {@link ConfigurableWidget} (widget settings).
      * 5: {@link WidgetSetting#app} (app picker setting).
-     * 6: {@link WidgetCardView} setArt takes covers of any size and shrinks them itself.
+     * 6: {@link WidgetCardView} setArt takes the app's own cover bitmaps and skips repeats itself.
      */
     public static final int VERSION = 6;
 

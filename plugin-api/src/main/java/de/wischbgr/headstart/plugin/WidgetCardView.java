@@ -114,9 +114,6 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
             }
         });
         art.setClipToOutline(true);
-        art.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) onArtResized();
-        });
         art.setCameraDistance(10000 * density); // flat-looking flip, no fisheye
         title.setCameraDistance(10000 * density);
         subtitle.setCameraDistance(10000 * density);
@@ -212,9 +209,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     /**
-     * The cover, or null. Any size: the card shrinks it in the background to the size it is shown at
-     * (never larger), again when that size changes, so hand over the app's own bitmap. The same
-     * picture again is ignored, except while a track change waits for its cover (since API 6).
+     * The cover, or null, shown as it is (any size: hand over the app's own bitmap). The same picture
+     * again is ignored, decided on a background thread, except while a track change waits for its
+     * cover (since API 6).
      */
     protected void setArt(Bitmap bm) {
         int job = ++artJobs;
@@ -228,15 +225,12 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         boolean waiting = flipFirstHalf || awaitingArt;
         if (!waiting && bm == before) return;
         boolean dedupe = !waiting && before != null;
-        int[] box = artBox();
         ART_EXEC.execute(() -> {
             // The same picture again changes nothing, and the one before it still comes.
             if (dedupe && samePicture(bm, before)) return;
             newestArt.accumulateAndGet(job, Math::max);
-            Bitmap shown = shrink(bm, box[0], box[1]);
-            shown.prepareToDraw(); // the GPU upload starts now, not in the frame that shows it
             post(() -> {
-                if (job == newestArt.get()) receiveArt(shown);
+                if (job == newestArt.get()) receiveArt(bm);
             });
         });
     }
@@ -259,61 +253,24 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         applyArt(bm);
     }
 
-    // ------------------------------------------------------------------ cover size
+    // ------------------------------------------------------------------ cover repeats
 
-    /** Shrinks covers off the main thread. */
+    /** Compares covers off the main thread. */
     private static final java.util.concurrent.ExecutorService ART_EXEC =
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "card-art");
                 t.setPriority(Thread.NORM_PRIORITY - 1);
                 return t;
             });
-    /** The cover as handed over; artBitmap is it shrunk to its place. */
+    /** The cover last handed over (artBitmap: the last one that arrived). */
     private Bitmap artOriginal;
-    /** setArt calls so far; resizes so far. */
-    private int artJobs, resizeJob;
+    /** setArt calls so far. */
+    private int artJobs;
     /**
      * The newest setArt that brings another picture (or none): older results are dropped, a repeat
      * of the same picture (decided on the background thread) doesn't count.
      */
     private final java.util.concurrent.atomic.AtomicInteger newestArt = new java.util.concurrent.atomic.AtomicInteger();
-
-    /**
-     * The cover's place: the cover view once laid out, else the card (later fixed by
-     * onArtResized), else the screen.
-     */
-    private int[] artBox() {
-        if (art.getWidth() > 0 && art.getHeight() > 0) return new int[]{art.getWidth(), art.getHeight()};
-        if (getWidth() > 0 && getHeight() > 0) return new int[]{getWidth(), getHeight()};
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        return new int[]{dm.widthPixels, dm.heightPixels};
-    }
-
-    /** Size of bm filling a w × h box (cropped, as the cover view shows it), never larger than bm. */
-    private static int[] fillSize(Bitmap bm, int w, int h) {
-        int bw = bm.getWidth(), bh = bm.getHeight();
-        if (w <= 0 || h <= 0) return new int[]{bw, bh};
-        float sc = Math.min(1f, Math.max(w / (float) bw, h / (float) bh));
-        return new int[]{Math.max(1, Math.round(bw * sc)), Math.max(1, Math.round(bh * sc))};
-    }
-
-    /**
-     * bm shrunk to fill w × h: halved step by step (each step averages 2 × 2 pixels, so fine detail
-     * doesn't turn grainy), then scaled the rest of the way. bm itself if it is no larger.
-     */
-    private static Bitmap shrink(Bitmap bm, int w, int h) {
-        int[] t = fillSize(bm, w, h);
-        if (t[0] >= bm.getWidth() && t[1] >= bm.getHeight()) return bm;
-        Bitmap cur = bm.getConfig() == Bitmap.Config.HARDWARE ? bm.copy(Bitmap.Config.ARGB_8888, false) : bm;
-        if (cur == null) return bm;
-        while (cur.getWidth() / 2 >= t[0] && cur.getHeight() / 2 >= t[1]) {
-            cur = Bitmap.createScaledBitmap(cur, cur.getWidth() / 2, cur.getHeight() / 2, true);
-        }
-        if (cur.getWidth() != t[0] || cur.getHeight() != t[1]) {
-            cur = Bitmap.createScaledBitmap(cur, t[0], t[1], true);
-        }
-        return cur;
-    }
 
     private static boolean samePicture(Bitmap a, Bitmap b) {
         if (a == b) return true;
@@ -323,23 +280,6 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         } catch (RuntimeException e) {
             return false; // e.g. a hardware bitmap
         }
-    }
-
-    /** The cover's place changed (another layout, the card resized): shrink the original again. */
-    private void onArtResized() {
-        Bitmap original = artOriginal;
-        if (original == null || flipFirstHalf || awaitingArt || art.getWidth() <= 0 || art.getHeight() <= 0) return;
-        int[] t = fillSize(original, art.getWidth(), art.getHeight());
-        if (artBitmap != null && artBitmap.getWidth() == t[0] && artBitmap.getHeight() == t[1]) return;
-        int aj = newestArt.get(), rj = ++resizeJob;
-        int w = art.getWidth(), h = art.getHeight();
-        ART_EXEC.execute(() -> {
-            Bitmap shown = shrink(original, w, h);
-            shown.prepareToDraw();
-            post(() -> {
-                if (aj == newestArt.get() && rj == resizeJob && !flipFirstHalf && !awaitingArt) applyArt(shown);
-            });
-        });
     }
 
     private void applyArt(Bitmap bm) {
