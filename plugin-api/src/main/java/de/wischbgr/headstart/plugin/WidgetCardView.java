@@ -97,6 +97,14 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
         title.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
         subtitle = line(context, false);
+        for (TextView t : new TextView[]{title, subtitle}) {
+            // Drawn by the CPU into a picture once per change, then only moved, turned and faded by
+            // the GPU: on the head unit's GPU the first frame with a new shadowed text took 85-137
+            // render passes (the shadow of each glyph blurred on its own, 150-260 ms), and fading a
+            // shadowed text needed an extra pass per frame (about 6 ms each).
+            t.setLayerType(LAYER_TYPE_SOFTWARE, null);
+            t.forceHasOverlappingRendering(false);
+        }
 
         art = new FadingImageView(context);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
