@@ -210,21 +210,22 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /**
      * The cover, or null, shown as it is (any size: hand over the app's own bitmap). The same picture
-     * again is ignored, decided on a background thread, except while a track change waits for its
-     * cover (since API 6).
+     * again is ignored (decided on a background thread), except for the first cover after a track
+     * change: the animation waits for it (since API 6).
      */
     protected void setArt(Bitmap bm) {
         int job = ++artJobs;
         Bitmap before = artOriginal;
         artOriginal = bm;
+        boolean fresh = artFresh;
+        artFresh = false;
+        if (!fresh && bm == before) return;
         if (bm == null) {
             newestArt.accumulateAndGet(job, Math::max);
             receiveArt(null);
             return;
         }
-        boolean waiting = flipFirstHalf || awaitingArt;
-        if (!waiting && bm == before) return;
-        boolean dedupe = !waiting && before != null;
+        boolean dedupe = !fresh && before != null;
         ART_EXEC.execute(() -> {
             // The same picture again changes nothing, and the one before it still comes.
             if (dedupe && samePicture(bm, before)) return;
@@ -237,20 +238,71 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     /** A cover, shrunk to its place, arrives (on the main thread). */
     private void receiveArt(Bitmap bm) {
-        if (flipFirstHalf) {
-            pendingArt = bm; // comes in at the half-way point
+        if (flipFirstHalf || awaitingArt) {
+            // During a track change apps deliver the cover in steps (Spotify: none or the old cover,
+            // a placeholder, then the cover, over up to ~0.6 s). The latest counts once it has stayed
+            // ART_SETTLE_MS; "none" doesn't end the wait (FLIP_WAIT_MS does).
+            pendingArt = bm;
             hasPendingArt = true;
+            pendingArtAt = android.os.SystemClock.uptimeMillis();
+            removeCallbacks(artSettled);
+            if (awaitingArt && bm != null) postDelayed(artSettled, ART_SETTLE_MS);
             return;
         }
-        if (awaitingArt) {
-            // The new track's cover, after the texts came in: now it comes in too.
-            awaitingArt = false;
-            removeCallbacks(artTimeout);
-            applyArt(bm);
-            animateArtIn();
-            return;
-        }
+        showNewArt(bm);
+    }
+
+    /** Covers that come in steps: the step must stay this long; a new cover then fades in this fast. */
+    private static final long ART_SETTLE_MS = 150, ART_FADE_MS = 250;
+    /** Apps clear the cover for a moment while loading the next one: "none" hides it only after this. */
+    private static final long ART_GONE_MS = 600;
+    private long pendingArtAt;
+    private final Runnable artSettled = this::onArtSettled;
+    private final Runnable artGone = () -> applyArt(null);
+    private final Runnable artFadeDone = this::onArtFadeDone;
+
+    /** The new track's cover stayed long enough while the texts are already in: now it comes in too. */
+    private void onArtSettled() {
+        if (!awaitingArt || !hasPendingArt || pendingArt == null) return;
+        awaitingArt = false;
+        removeCallbacks(artTimeout);
+        Bitmap bm = pendingArt;
+        hasPendingArt = false;
+        pendingArt = null;
         applyArt(bm);
+        animateArtIn();
+    }
+
+    /** A cover change outside a track change: fades over the shown one instead of jumping. */
+    private void showNewArt(Bitmap bm) {
+        removeCallbacks(artGone);
+        if (bm == null) {
+            if (artBitmap != null) postDelayed(artGone, ART_GONE_MS);
+            return;
+        }
+        android.graphics.drawable.Drawable from = art.getDrawable();
+        if (from instanceof android.graphics.drawable.TransitionDrawable) {
+            from = ((android.graphics.drawable.TransitionDrawable) from).getDrawable(1);
+        }
+        if (artBitmap == null || from == null || !coverAllowed || art.getVisibility() != VISIBLE || !isShown()) {
+            applyArt(bm);
+            return;
+        }
+        artBitmap = bm;
+        android.graphics.drawable.TransitionDrawable fade = new android.graphics.drawable.TransitionDrawable(
+                new android.graphics.drawable.Drawable[]{from,
+                        new android.graphics.drawable.BitmapDrawable(getResources(), bm)});
+        fade.setCrossFadeEnabled(true);
+        art.setImageDrawable(fade);
+        fade.startTransition((int) ART_FADE_MS);
+        removeCallbacks(artFadeDone);
+        postDelayed(artFadeDone, ART_FADE_MS + 50);
+    }
+
+    private void onArtFadeDone() {
+        if (art.getDrawable() instanceof android.graphics.drawable.TransitionDrawable) {
+            art.setImageBitmap(coverAllowed ? artBitmap : null);
+        }
     }
 
     // ------------------------------------------------------------------ cover repeats
@@ -266,6 +318,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private Bitmap artOriginal;
     /** setArt calls so far. */
     private int artJobs;
+    /** A track change started: the next cover goes on even if it is the same picture. */
+    private boolean artFresh;
     /**
      * The newest setArt that brings another picture (or none): older results are dropped, a repeat
      * of the same picture (decided on the background thread) doesn't count.
@@ -283,6 +337,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     }
 
     private void applyArt(Bitmap bm) {
+        removeCallbacks(artFadeDone);
         artBitmap = bm;
         boolean show = bm != null && coverAllowed;
         art.setImageBitmap(show ? bm : null);
@@ -295,7 +350,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     // ------------------------------------------------------------------ track change: cover flip
 
     /** Out: turn to the edge while fading away; in: the new cover turns back while fading in. */
-    private static final long FLIP_WAIT_MS = 900, FLIP_OUT_MS = 260, FLIP_IN_MS = 320;
+    private static final long FLIP_WAIT_MS = 2000, FLIP_OUT_MS = 260, FLIP_IN_MS = 320;
     /** A ⏮/⏭ press on the card counts for the next track change within this time. */
     private static final long PRESS_WINDOW_MS = 4000;
     /** Changes this close together (metadata arriving in pieces) keep the first one's direction. */
@@ -313,12 +368,20 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
 
     private void onArtTimeout() {
         awaitingArt = false;
-        animateArtIn(); // no new cover came: the current one comes back
+        removeCallbacks(artSettled);
+        if (hasPendingArt) {
+            // The latest step, also if it hadn't settled yet (or none: then there is no cover).
+            Bitmap bm = pendingArt;
+            hasPendingArt = false;
+            pendingArt = null;
+            applyArt(bm);
+        }
+        animateArtIn(); // nothing came: the current cover comes back
     }
 
     /**
      * Identity of the current track (e.g. title + artist, or the file). When it changes while the
-     * card is visible, the cover flips over to the new one (it waits up to 900 ms for a cover that
+     * card is visible, the cover flips over to the new one (it waits up to 2 s for a cover that
      * is still loading) and title and subtitle fade back in; without a cover only the text fades.
      * Call it before setting the new track's texts and cover. null = nothing playing (no change).
      * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
@@ -416,6 +479,9 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         removeCallbacks(flipDone);
         removeCallbacks(artTimeout);
         removeCallbacks(artInDone);
+        removeCallbacks(artSettled);
+        removeCallbacks(artGone);
+        artFresh = true;
         flipRunning = true;
         flipFirstHalf = true;
         awaitingArt = false;
@@ -459,18 +525,21 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         removeGhosts();
         boolean none = flipKind == HostStyle.TRACK_NONE;
         for (View v : new View[]{title, subtitle}) animateIn(v, none);
-        if (hasPendingArt) {
+        long sincePending = android.os.SystemClock.uptimeMillis() - pendingArtAt;
+        boolean settled = hasPendingArt && pendingArt != null && sincePending >= ART_SETTLE_MS;
+        if (hasPendingArt && (none || settled)) {
             hasPendingArt = false;
             Bitmap bm = pendingArt;
             pendingArt = null;
             applyArt(bm);
             animateArtIn();
-        } else if (art.getVisibility() == VISIBLE && !none) {
-            // The new cover is not there yet (Spotify sends it 0.3-0.6 s after the title): the
-            // texts come in now, the cover when it arrives.
+        } else if (!none && (art.getVisibility() == VISIBLE || hasPendingArt)) {
+            // The new cover is not there yet, or still changing (Spotify sends it in steps, up to
+            // 0.6 s after the title): the texts come in now, the cover once it has settled.
             art.setAlpha(0f);
             awaitingArt = true;
             postDelayed(artTimeout, FLIP_WAIT_MS);
+            if (hasPendingArt && pendingArt != null) postDelayed(artSettled, ART_SETTLE_MS - sincePending);
         } else {
             animateArtIn();
         }
@@ -650,6 +719,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     /** Ends a running animation at once (new change, or the card left the screen). */
     private void finishFlip() {
         removeCallbacks(artTimeout);
+        removeCallbacks(artSettled);
+        removeCallbacks(artGone);
         removeCallbacks(flipHalfway);
         removeCallbacks(flipDone);
         removeCallbacks(artInDone);
@@ -1187,8 +1258,8 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         }
 
         @Override
-        public void setImageBitmap(Bitmap bm) {
-            super.setImageBitmap(bm);
+        public void setImageDrawable(android.graphics.drawable.Drawable d) {
+            super.setImageDrawable(d);
             updateMatrix();
         }
 

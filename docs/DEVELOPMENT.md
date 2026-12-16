@@ -94,8 +94,13 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   **Track change**: cards report a track id (`setTrackId`: Media apps app + title + artist, Music the file, BT
   title + artist); when it changes on a visible card the cover and the texts leave at once while fading away
   (260 ms; the old texts as pictures in the card's overlay), then the new texts come in the opposite way while fading
-  in (320 ms) and the new cover as soon as it arrives (it stays hidden until then, at most 900 ms, then the current
-  one comes back). A change during an animation (quick skipping) starts the next one from wherever the cover and
+  in (320 ms) and the new cover once it has settled (it stays hidden until then, at most 2 s after the half-way
+  point, then the latest step, or the current cover if none came). Apps deliver the cover in steps: Spotify sends
+  no cover, its grey placeholder (480 px), then the cover (300 px), 0.6–2 s after the title. During the wait
+  "no cover" is not an answer and a cover counts once it stayed 150 ms; repeats of the same picture are skipped
+  (the first cover after a change always counts). Later changes fade over the shown cover (250 ms,
+  `TransitionDrawable`), and "no cover" only hides it if nothing follows within 600 ms: shown as they came,
+  these steps made the cover vanish for single frames or the placeholder flash up. A change during an animation (quick skipping) starts the next one from wherever the cover and
   texts are, without a jump. Parallax: the cover leads and moves the most, the title follows 45 ms later moving 70 %, the subtitle
   another 45 ms later moving 45 %. How it moves is a widget setting of Music,
   Bluetooth music and Audio (Animation; `setTrackAnimation`, `HostStyle.TRACK_*`): Flip (over the horizontal axis, default), Turn (sideways), Tumble (both axes,
