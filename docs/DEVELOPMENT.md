@@ -138,8 +138,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     Needs notification access for Headstart (`.media.MediaListenerService`, which does nothing itself; plugin
     code finds it via `HostMedia.listener()`): until then the card says so and a tap opens Android's
     Notification access page. ▶ first ends the Radio, Music or BT music source (exit_app), then plays after
-    400 ms. The cover comes as a bitmap in the session, else from a content/file URI in it (no web URLs: no
-    internet permission).
+    400 ms. The cover comes from the content/file URI in the session when there is one (no web URLs: no
+    internet permission), else as the bitmap in it. The URI names the right cover from the first update on, while the
+    bitmaps come in steps (Spotify: none, its grey placeholder, then 300 px); Spotify's provider is exported and
+    gives 640 px about 1.1–1.4 s after the title. If an app's URI can't be read, the card uses its bitmaps from then on.
     Tap opens the app (its session activity). With no session ▶ opens the last used media app.
   - **Tyre pressure**: four wheels with pressure, temperature and the TPMS colours/warnings, from the
     `android.car.action.broadcast_zq_tpms` broadcast; "No TPMS data" until a receiver reports.

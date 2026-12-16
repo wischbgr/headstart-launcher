@@ -73,8 +73,12 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     private boolean wasPlaying;
     private Bitmap artSource;
     private String lastTrackId;
-    /** Cover URI being shown or loaded (when the app gives no bitmap). */
+    /** Cover URI being shown or loaded. */
     private String artUri;
+    /** The cover loaded from artUri (null while loading). */
+    private Bitmap uriArt;
+    /** Apps whose cover URIs couldn't be read (e.g. no permission): their bitmaps are used. */
+    private final java.util.Set<String> unreadableArtUris = new java.util.HashSet<>();
     /** Setting: the only app this card follows, or null for any. */
     private String onlyPackage;
 
@@ -405,7 +409,8 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         String id = title == null ? null : pkg + "\n" + title + "\n" + artist;
         // A new track's cover is always handed on, also when it is the same picture (same album):
         // the track change animation waits for it.
-        if (id != null && !id.equals(lastTrackId)) artSource = null;
+        boolean newTrack = id != null && !id.equals(lastTrackId);
+        if (newTrack) artSource = null;
         lastTrackId = id;
         setTrackId(id);
         if (title == null) {
@@ -415,12 +420,15 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
             setTitle(title);
             setSubtitle(artist != null && album != null ? artist + " · " + album : artist != null ? artist : album);
         }
-        Bitmap bm = md == null ? null : firstBitmap(md);
-        if (bm != null || md == null) {
-            clearUriArt();
-            showArt(bm);
+        // A cover URI names the track's cover from the first update on. The bitmaps come in steps
+        // (Spotify: none, its grey placeholder, then a 300 px version, up to 2 s after the title),
+        // so the URI wins when the app lets Headstart read it.
+        String uri = md == null ? null : firstUri(md);
+        if (uri != null && !unreadableArtUris.contains(pkg)) {
+            showArtUri(uri, pkg, newTrack);
         } else {
-            showArtUri(firstUri(md));
+            clearUriArt();
+            showArt(md == null ? null : firstBitmap(md));
         }
 
         long duration = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
@@ -474,21 +482,33 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     private void clearUriArt() {
         if (artUri == null) return;
         artUri = null;
+        uriArt = null;
         artSource = null;
         setArt(null);
     }
 
-    /** Cover from a URI, loaded once per URI; the old cover stays until the new one is there. */
-    private void showArtUri(String uri) {
-        if (uri == null) {
-            clearUriArt();
-            showArt(null);
+    /**
+     * Cover from a URI, loaded once per URI; the old cover stays until the new one is there. A new
+     * track with the same cover (same album) gets it again: the track change animation waits for it.
+     * If the app's URI can't be read, its bitmaps are used from then on.
+     */
+    private void showArtUri(String uri, String pkg, boolean newTrack) {
+        if (uri.equals(artUri)) {
+            if (newTrack && uriArt != null) setArt(uriArt);
             return;
         }
-        if (uri.equals(artUri)) return;
         artUri = uri;
+        uriArt = null;
         Covers.load(this, uri, loaded -> {
             if (!uri.equals(artUri)) return;
+            if (loaded == null) {
+                Log.w(TAG, "cover URI not readable, using " + pkg + "'s bitmaps: " + uri);
+                unreadableArtUris.add(pkg);
+                artUri = null;
+                refresh();
+                return;
+            }
+            uriArt = loaded;
             artSource = null;
             setArt(loaded);
         });
