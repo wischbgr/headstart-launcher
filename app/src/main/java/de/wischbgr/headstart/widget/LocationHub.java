@@ -57,6 +57,12 @@ public final class LocationHub {
     private boolean wasFresh;
     private double mslAltitude = Double.NaN;
     private long mslAt;
+    /**
+     * Permission and provider state, kept here because the widgets ask while drawing every frame
+     * and each system query is a binder call that can block 20-50 ms when the system is busy.
+     */
+    private boolean granted;
+    private boolean gpsOn;
 
     private final LocationListener locationListener = new LocationListener() {
         @Override
@@ -82,11 +88,13 @@ public final class LocationHub {
 
         @Override
         public void onProviderEnabled(String provider) {
+            gpsOn = true;
             notifyStatus();
         }
 
         @Override
         public void onProviderDisabled(String provider) {
+            gpsOn = false;
             notifyStatus();
         }
     };
@@ -140,12 +148,18 @@ public final class LocationHub {
         }
     }
 
+    /** Asks the system only until granted: revoking the permission restarts the app. */
     public boolean permitted() {
-        return app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!granted) {
+            granted = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+        return granted;
     }
 
+    /** While running, the location listener keeps this current. */
     public boolean providerEnabled() {
-        return lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        if (!running) gpsOn = lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        return gpsOn;
     }
 
     public boolean isFresh() {
@@ -174,6 +188,7 @@ public final class LocationHub {
             lm.addNmeaListener(nmeaListener, main);
             Location l = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (l != null && last == null) last = l;
+            gpsOn = lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
             running = true;
             main.post(staleCheck);
         } catch (SecurityException | IllegalArgumentException e) {

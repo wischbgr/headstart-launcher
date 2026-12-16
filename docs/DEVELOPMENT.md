@@ -216,6 +216,14 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   all the time), so that mode costs more GPU time.
 - The dashboard page is one long-lived view: widgets are not recreated while paging.
 - The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
+- A card's title and subtitle are **software layers**: the CPU draws each text once per change into a picture,
+  the GPU only moves, turns and fades it. Drawn by the GPU, the unit (PowerVR GE8320) blurred the shadow of every
+  glyph on its own: the first frame with a new title took 85–137 render passes (150–260 ms, the track change stood
+  still), and fading a shadowed text cost an extra pass per frame.
+- **No system calls while drawing**: on the unit each one (a binder call) can block the main thread 20–50 ms
+  when the system is busy, e.g. with a track change. The GPS widgets ask `LocationHub`, which keeps the permission
+  (once granted) and the GPS state (from the location listener); Mobile data works out its state and operator
+  on each change.
 
 - **App window** (`embed/`, kind `app_window`, Android 10 + root only): another app running inside a card,
   fully usable by touch. Settings: the app (`WidgetSetting.app`, plugin API 5) and the DPI the app sees (120 up to at least 240 in steps of 8,

@@ -61,6 +61,9 @@ public class MobileWidgetView extends PanelWidgetView implements ConfigurableWid
     private int rawDbm = UNAVAILABLE;
     private String signalGen;
     private boolean inService;
+    /** Why there is no signal, or null; worked out on each change, not while drawing (binder calls). */
+    private String problem;
+    private String operator;
     private int dataState = TelephonyManager.DATA_UNKNOWN;
     private int dataType = TelephonyManager.NETWORK_TYPE_UNKNOWN;
     private boolean listening;
@@ -143,6 +146,7 @@ public class MobileWidgetView extends PanelWidgetView implements ConfigurableWid
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        problem = computeProblem();
         if (tm == null || listening) return;
         listening = true;
         tm.listen(phoneListener, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS
@@ -170,13 +174,15 @@ public class MobileWidgetView extends PanelWidgetView implements ConfigurableWid
     /** New state: bars and dBm glide to it (at once the first time). */
     private void update(boolean signal) {
         long now = now();
-        boolean ok = problem() == null;
+        problem = computeProblem();
+        operator = tm.getNetworkOperatorName();
+        boolean ok = problem == null;
         level.set(ok ? rawLevel : 0, level.hasValue() ? BARS_MS : 0, now);
         if (signal && rawDbm != UNAVAILABLE) dbm.set(rawDbm, dbm.hasValue() ? DBM_MS : 0, now);
         postInvalidateOnAnimation();
     }
 
-    private String problem() {
+    private String computeProblem() {
         Context c = getContext();
         if (Settings.Global.getInt(c.getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0) {
             return c.getString(R.string.mobile_airplane);
@@ -194,7 +200,6 @@ public class MobileWidgetView extends PanelWidgetView implements ConfigurableWid
 
     @Override
     protected boolean drawBody(Canvas c, long now) {
-        String problem = problem();
         boolean wide = body.width() >= body.height() * 1.2f;
         if (wide) {
             float s = Math.min(body.height() * 0.85f, body.width() * 0.4f);
@@ -217,7 +222,7 @@ public class MobileWidgetView extends PanelWidgetView implements ConfigurableWid
         } else {
             gen = dataState == TelephonyManager.DATA_CONNECTED && generation(dataType) != null
                     ? generation(dataType) : signalGen != null ? signalGen : "--";
-            String op = showOperator ? tm.getNetworkOperatorName() : null;
+            String op = showOperator ? operator : null;
             String power = !dbm.hasValue() || VALUE_OFF.equals(valueMode) ? null
                     : VALUE_PCT.equals(valueMode) ? percent(dbm.value(now)) + " %"
                     : String.format(Locale.getDefault(), "%d dBm", Math.round(dbm.value(now)));
