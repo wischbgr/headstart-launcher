@@ -363,7 +363,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private static final long PRESS_WINDOW_MS = 4000;
     /** Changes this close together (metadata arriving in pieces) keep the first one's direction. */
     private static final long BURST_MS = 1200;
-    private Object trackId, previousTrackId;
+    private Object trackId;
     private long pressAt = -PRESS_WINDOW_MS, lastChangeAt = -BURST_MS;
     private boolean pressBack;
     /** Out phase running; texts (and the cover, if it came) come in at its end. */
@@ -392,48 +392,81 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
      * card is visible, the cover flips over to the new one (it waits up to 2 s for a cover that
      * is still loading) and title and subtitle fade back in; without a cover only the text fades.
      * Call it before setting the new track's texts and cover. null = nothing playing (no change).
-     * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
-     * otherwise backwards when the new track is the one played before (⏮ on the steering wheel,
-     * phone or app); otherwise forwards. A second change within 1.2 s without a new press
-     * (metadata arriving in pieces) keeps that one's direction and does not restart the animation;
-     * a new press always starts a new one (quick skipping).
+     * Same as {@code setTrackId(id, 0)}.
      */
     protected void setTrackId(Object id) {
+        setTrackId(id, 0);
+    }
+
+    /**
+     * {@link #setTrackId(Object)} with the direction the app's data shows: 1 = forwards (the new
+     * track comes after the old one in the app's queue), -1 = backwards, 0 = unknown (plugin API 7).
+     * <p>Direction: the card's last ⏮/⏭ press (within 4 s; used up by the change it caused);
+     * otherwise the given one; otherwise backwards when the new track was played before (the
+     * card keeps a history, so going back several tracks and forward again works too);
+     * otherwise forwards. A change within 1.2 s of the last one with neither a press nor a given
+     * direction (metadata arriving in pieces) keeps that one's direction and does not restart
+     * the animation; a new press always starts a new one (quick skipping).
+     */
+    protected void setTrackId(Object id, int direction) {
         if (id == null || id.equals(trackId)) return;
         Object before = trackId;
-        Object prevSeen = previousTrackId;
         trackId = id;
         if (before == null) return;
         long now = android.os.SystemClock.uptimeMillis();
         // A ⏮/⏭ press since the last change makes this a new change of its own, however soon
         // after the last one it comes (quick skipping): the running animation ends and a new one
-        // starts in the press's direction. Only without a press is a quick second change taken as
-        // the same change arriving in pieces.
+        // starts in the press's direction. So does a direction from the app. Only without either
+        // is a quick second change taken as the same change arriving in pieces.
         boolean freshPress = pressAt > lastChangeAt && now - pressAt < PRESS_WINDOW_MS;
-        boolean burst = !freshPress && now - lastChangeAt < BURST_MS;
+        boolean burst = !freshPress && direction == 0 && now - lastChangeAt < BURST_MS;
         lastChangeAt = now;
         String why;
         if (burst) {
             why = "burst";
-            // flipBackwards stays; "before" was only a partial id, keep the real previous track
+            // flipBackwards stays; "before" was only a partial id, the history keeps the real one
         } else {
-            boolean pressed = now - pressAt < PRESS_WINDOW_MS;
-            if (pressed) {
+            boolean played = earlier.contains(id);
+            if (now - pressAt < PRESS_WINDOW_MS) {
                 flipBackwards = pressBack;
                 pressAt = -PRESS_WINDOW_MS; // used up
                 why = "press";
+            } else if (direction != 0) {
+                flipBackwards = direction < 0;
+                why = "app";
             } else {
-                flipBackwards = id.equals(previousTrackId);
-                why = flipBackwards ? "history" : "default";
+                flipBackwards = played;
+                why = played ? "history" : "default";
             }
-            previousTrackId = before;
+            moveInHistory(before, id, flipBackwards);
         }
         android.util.Log.d("HeadstartCard", getClass().getSimpleName() + " track change "
                 + (flipBackwards ? "back" : "forward") + " (" + why + "): [" + oneLine(before) + "] -> ["
-                + oneLine(id) + "] previous [" + oneLine(prevSeen) + "] shown " + isShown());
+                + oneLine(id) + "] shown " + isShown());
         if (!isShown() || getWindowToken() == null) return;
         if (burst && flipRunning) return; // more of the same change: the running animation carries on
         startFlip();
+    }
+
+    /** Tracks played before the current one (latest last), and after going back the ones ahead (next first). */
+    private final java.util.ArrayDeque<Object> earlier = new java.util.ArrayDeque<>(), ahead = new java.util.ArrayDeque<>();
+    private static final int HISTORY = 50;
+
+    /** Moves from "before" to "id" in the history, the way the animation runs. */
+    private void moveInHistory(Object before, Object id, boolean back) {
+        if (back) {
+            ahead.push(before);
+            if (earlier.contains(id)) {
+                // Back one or more tracks: those skipped over are ahead now.
+                for (Object e = earlier.pollLast(); e != null && !e.equals(id); e = earlier.pollLast()) ahead.push(e);
+            }
+            while (ahead.size() > HISTORY) ahead.pollLast();
+        } else {
+            if (id.equals(ahead.peek())) ahead.pop();
+            else ahead.clear(); // somewhere new: what was ahead no longer is
+            earlier.addLast(before);
+            while (earlier.size() > HISTORY) earlier.pollFirst();
+        }
     }
 
     /** The card's ⏮ (back = true) or ⏭ was pressed: the change it causes runs that way. */

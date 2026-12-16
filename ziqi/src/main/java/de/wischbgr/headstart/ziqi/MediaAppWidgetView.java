@@ -11,6 +11,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -92,6 +93,9 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
      */
     private PlaybackState state;
     private MediaMetadata metadata;
+    /** The app's queue (Spotify: the current track, then what comes next), for the change's direction. */
+    private List<MediaSession.QueueItem> queue;
+    private String lastTitle;
     private boolean updatePosted;
     private final Runnable postedUpdate = () -> {
         updatePosted = false;
@@ -109,6 +113,11 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         public void onMetadataChanged(MediaMetadata md) {
             metadata = md;
             postUpdate();
+        }
+
+        @Override
+        public void onQueueChanged(List<MediaSession.QueueItem> q) {
+            queue = q;
         }
 
         @Override
@@ -292,6 +301,7 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         controller = c;
         state = c == null ? null : c.getPlaybackState();
         metadata = c == null ? null : c.getMetadata();
+        queue = c == null ? null : c.getQueue();
         if (c != null) {
             c.registerCallback(callback, main);
             prefs().edit().putString(KEY_LAST, c.getPackageName()).apply();
@@ -444,7 +454,8 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         boolean newTrack = id != null && !id.equals(lastTrackId);
         if (newTrack) artSource = null;
         lastTrackId = id;
-        setTrackId(id);
+        setTrackId(id, newTrack ? queueDirection(lastTitle, title) : 0);
+        lastTitle = title;
         if (title == null) {
             setTitle(c.getString(R.string.car_nothing_playing));
             setSubtitle(null);
@@ -475,6 +486,31 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
             setProgress(-1);
         }
         setButtonIcon(play, isPlaying() ? R.drawable.ic_car_pause : R.drawable.ic_car_play);
+    }
+
+    /**
+     * Where the new track lies in the app's queue from the old one: 1 after it, -1 before it,
+     * 0 unknown. Spotify's queue holds the current track and what comes next, so a track that is
+     * not in it while the old one heads it came from before (⏮, also from the steering wheel).
+     * The queue changes a little after the title, so this still sees the old one.
+     */
+    private int queueDirection(String oldTitle, String newTitle) {
+        List<MediaSession.QueueItem> q = queue;
+        if (q == null || q.isEmpty() || oldTitle == null || newTitle == null || oldTitle.equals(newTitle)) return 0;
+        long active = state == null ? MediaSession.QueueItem.UNKNOWN_ID : state.getActiveQueueItemId();
+        int old = -1;
+        for (int i = 0; i < q.size(); i++) {
+            if (oldTitle.equals(queueTitle(q.get(i))) && (old < 0 || q.get(i).getQueueId() == active)) old = i;
+        }
+        if (old < 0) return 0;
+        for (int i = old + 1; i < q.size(); i++) if (newTitle.equals(queueTitle(q.get(i)))) return 1;
+        for (int i = old - 1; i >= 0; i--) if (newTitle.equals(queueTitle(q.get(i)))) return -1;
+        return old == 0 ? -1 : 0;
+    }
+
+    private static String queueTitle(MediaSession.QueueItem item) {
+        CharSequence t = item.getDescription().getTitle();
+        return t == null ? null : t.toString();
     }
 
     private static String text(MediaMetadata md, String key, String fallbackKey) {

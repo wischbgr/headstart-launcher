@@ -107,9 +107,13 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   shrinking), Zoom (shrinks out, new one settles from slightly larger), Slide, Door (swings on a side hinge),
   or None (instant cover, text still fades). Media apps hands on a new track's cover even if it is the same
   picture. Without a cover only the text moves. Direction: backwards after the card's ⏮, forwards after its ⏭ (`noteSkip`, within 4 s, used up by
-  the change); otherwise backwards when the new track is the one played before (⏮ on the steering wheel, phone or
-  app), else forwards; a second change within 1.2 s without a new press (metadata arriving in pieces) keeps the first one's
-  direction; a new press always starts a new animation (quick skipping ends the running one).
+  the change); otherwise the direction the card's data shows (`setTrackId(id, direction)`, plugin API 7: Media apps
+  looks the new track up in the app's queue; Spotify's holds the current track, then what comes next, so a track
+  missing from it came from before; this also covers the steering wheel and panel buttons, which the card doesn't
+  see); otherwise backwards when the new track was played before (the card keeps a history of 50 tracks both ways,
+  so going back several tracks and forward again works), else forwards. A second change within 1.2 s with neither a
+  press nor a direction (metadata arriving in pieces) keeps the first one's direction; a new press or direction
+  always starts a new animation (quick skipping ends the running one).
   Each decision is logged (`adb logcat -s HeadstartCard`).
   While the cover turns, its clipping to the rounded outline is off: on the ZQ9109's PowerVR GPU a view clipped
   to its outline is not drawn while it has a 3D rotation (it vanished for the whole turn). The clipping comes back
@@ -300,7 +304,7 @@ like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.head
   `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
 - **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
   `apiVersion()` returns the `PluginApi.VERSION` it was built with; Headstart loads plugins from
-  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 setArt skips repeated covers; 3 still loads).
+  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 setArt skips repeated covers, 7 setTrackId with a direction; 3 still loads).
 - Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
 - Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
   they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).
