@@ -223,7 +223,10 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - **No system calls while drawing**: on the unit each one (a binder call) can block the main thread 20–50 ms
   when the system is busy, e.g. with a track change. The GPS widgets ask `LocationHub`, which keeps the permission
   (once granted) and the GPS state (from the location listener); Mobile data works out its state and operator
-  on each change.
+  on each change. The same goes for the Media apps card: it keeps the playback state and metadata its
+  `MediaController.Callback` delivers instead of asking the controller (one blocking call each, the metadata
+  with its cover bitmap), and updates arriving together make one refresh. It used to make about five calls per
+  update; Spotify sends dozens of updates on a track change, which cost the text animation 1 refresh in 5.
 
 - **App window** (`embed/`, kind `app_window`, Android 10 + root only): another app running inside a card,
   fully usable by touch. Settings: the app (`WidgetSetting.app`, plugin API 5) and the DPI the app sees (120 up to at least 240 in steps of 8,

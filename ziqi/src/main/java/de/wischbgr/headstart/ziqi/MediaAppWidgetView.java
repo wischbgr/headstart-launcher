@@ -84,15 +84,31 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
 
     private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = this::pick;
 
+    /**
+     * The current controller's state and metadata as its callbacks deliver them. Asking the
+     * controller instead is a blocking call into the system each time (the metadata with its
+     * cover bitmap): during a track change Spotify sends dozens of updates, and those calls kept
+     * the main thread from drawing frames.
+     */
+    private PlaybackState state;
+    private MediaMetadata metadata;
+    private boolean updatePosted;
+    private final Runnable postedUpdate = () -> {
+        updatePosted = false;
+        update();
+    };
+
     private final MediaController.Callback callback = new MediaController.Callback() {
         @Override
-        public void onPlaybackStateChanged(PlaybackState state) {
-            update();
+        public void onPlaybackStateChanged(PlaybackState s) {
+            state = s;
+            postUpdate();
         }
 
         @Override
-        public void onMetadataChanged(MediaMetadata metadata) {
-            update();
+        public void onMetadataChanged(MediaMetadata md) {
+            metadata = md;
+            postUpdate();
         }
 
         @Override
@@ -194,6 +210,8 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     protected void onDetachedFromWindow() {
         stopSessions();
         main.removeCallbacks(tick);
+        main.removeCallbacks(postedUpdate);
+        updatePosted = false;
         super.onDetachedFromWindow();
     }
 
@@ -272,6 +290,8 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         }
         if (controller != null) controller.unregisterCallback(callback);
         controller = c;
+        state = c == null ? null : c.getPlaybackState();
+        metadata = c == null ? null : c.getMetadata();
         if (c != null) {
             c.registerCallback(callback, main);
             prefs().edit().putString(KEY_LAST, c.getPackageName()).apply();
@@ -279,7 +299,16 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         update();
     }
 
+    /** Updates that arrive together (state and metadata, bursts) make one refresh. */
+    private void postUpdate() {
+        if (updatePosted) return;
+        updatePosted = true;
+        main.post(postedUpdate);
+    }
+
     private void update() {
+        main.removeCallbacks(postedUpdate);
+        updatePosted = false;
         boolean playing = isPlaying();
         if (playing && !wasPlaying && playingListener != null) playingListener.onStartedPlaying();
         wasPlaying = playing;
@@ -289,11 +318,14 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     }
 
     private boolean isPlaying() {
-        return controller != null && isPlaying(controller);
+        return controller != null && isPlaying(state);
     }
 
     private static boolean isPlaying(MediaController c) {
-        PlaybackState s = c.getPlaybackState();
+        return isPlaying(c.getPlaybackState());
+    }
+
+    private static boolean isPlaying(PlaybackState s) {
         return s != null && (s.getState() == PlaybackState.STATE_PLAYING
                 || s.getState() == PlaybackState.STATE_BUFFERING);
     }
@@ -375,7 +407,7 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
     @Override
     protected void refresh() {
         Context c = getContext();
-        if (!granted()) {
+        if (!sessionsListening && !granted()) { // following sessions means access was granted
             setCaption(c.getString(R.string.media_apps));
             resetHeaderColor();
             setTitle(c.getString(R.string.media_access_needed));
@@ -402,7 +434,7 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         if (color != null) setHeaderColor(color, false);
         else resetHeaderColor();
 
-        MediaMetadata md = controller.getMetadata();
+        MediaMetadata md = metadata;
         String title = text(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         String artist = text(md, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         String album = text(md, MediaMetadata.METADATA_KEY_ALBUM, null);
@@ -432,7 +464,7 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         }
 
         long duration = md != null ? md.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0;
-        PlaybackState st = controller.getPlaybackState();
+        PlaybackState st = state;
         if (duration > 0 && st != null && st.getPosition() >= 0) {
             long pos = st.getPosition();
             if (st.getState() == PlaybackState.STATE_PLAYING) {
