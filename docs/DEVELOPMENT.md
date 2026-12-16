@@ -107,7 +107,9 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   direction; a new press always starts a new animation (quick skipping ends the running one).
   Each decision is logged (`adb logcat -s HeadstartCard`).
   While the cover turns, its clipping to the rounded outline is off: on the ZQ9109's PowerVR GPU a view clipped
-  to its outline is not drawn while it has a 3D rotation (it vanished for the whole turn).
+  to its outline is not drawn while it has a 3D rotation (it vanished for the whole turn). The clipping comes back
+  only once the cover is flat again: switched on by the 320 ms timer alone, the animation sometimes ended a frame
+  later and the cover vanished for that one frame (a flicker at the end).
   Debug builds replay the animation on visible cards: `adb shell am broadcast -a
   de.wischbgr.headstart.DEBUG_TRACK_CHANGE [--ez back true]` (logs the cover's state as it runs).
   Tapping the card outside the buttons opens the app.

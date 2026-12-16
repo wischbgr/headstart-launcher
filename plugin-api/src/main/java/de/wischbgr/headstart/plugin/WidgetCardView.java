@@ -415,6 +415,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         removeCallbacks(flipHalfway);
         removeCallbacks(flipDone);
         removeCallbacks(artTimeout);
+        removeCallbacks(artInDone);
         flipRunning = true;
         flipFirstHalf = true;
         awaitingArt = false;
@@ -499,6 +500,12 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
     private final Runnable artInDone = this::onArtInDone;
 
     private void onArtInDone() {
+        // The animation can end a frame after this timer: wait until the cover is flat, as the
+        // head unit's GPU doesn't draw a view clipped to its outline at all while it is turned in 3D.
+        if (art.getRotationX() != 0f || art.getRotationY() != 0f) {
+            postOnAnimation(artInDone);
+            return;
+        }
         artIn = true;
         art.setClipToOutline(true);
         art.resetPivot();
