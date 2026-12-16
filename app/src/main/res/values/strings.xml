@@ -49,6 +49,27 @@
     <string name="widget_unavailable">Widget unavailable</string>
     <string name="widget_bind_failed">Could not add the widget</string>
     <string name="builtin_clock">Clock</string>
+    <string name="builtin_media">Media</string>
+    <string name="media_prev">Previous</string>
+    <string name="media_next">Next</string>
+    <string name="media_play_pause">Play / pause</string>
+    <string name="media_nothing_playing">Nothing playing</string>
+    <string name="media_access_needed">Notification access needed</string>
+    <string name="media_access_hint">Tap, then switch on Headstart</string>
+    <string name="set_media_animation">Animation</string>
+    <string-array name="set_media_animations">
+        <item>Flip</item>
+        <item>Turn</item>
+        <item>Tumble</item>
+        <item>Zoom</item>
+        <item>Slide</item>
+        <item>Door</item>
+        <item>None</item>
+    </string-array>
+    <string name="set_media_cover">Cover</string>
+    <string name="set_media_progress">Progress</string>
+    <string name="set_media_app">App</string>
+    <string name="set_media_app_any">Any</string>
     <string name="builtin_subtitle">Built-in widget</string>
 
     <string name="section_dashboard">Dashboard</string>

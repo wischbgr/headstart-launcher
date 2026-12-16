@@ -14,8 +14,9 @@ public final class PluginApi {
      * 5: {@link WidgetSetting#app} (app picker setting).
      * 6: {@link WidgetCardView} setArt takes the app's own cover bitmaps and skips repeats itself.
      * 7: {@link WidgetCardView} setTrackId(id, direction): the app's data can give the direction.
+     * 8: {@link MediaSessionCardView} (the media session card) and {@link Covers}.
      */
-    public static final int VERSION = 7;
+    public static final int VERSION = 8;
 
     /** The oldest plugin API version this Headstart still loads (no incompatible change since). */
     public static final int MIN_VERSION = 3;

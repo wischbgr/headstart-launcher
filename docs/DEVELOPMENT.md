@@ -136,7 +136,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     switch (wraps around, dots on the right edge). It follows the audio source: when the head unit's source
     changes, or a media app starts playing, it moves to that card; a swipe shows another one until the source
     changes again. Its look applies to all four cards.
-  - **Media apps** (4th card of Audio): the media session of whichever app plays (Spotify, YouTube Music,
+  - **Media apps** (4th card of Audio): Headstart's media session card (`plugin.MediaSessionCardView`,
+    plugin API 8, the same as the built-in **Media** widget) with the head unit added: the media session of whichever app plays (Spotify, YouTube Music,
     podcasts, …; the head unit's own players and Bluetooth are left out): app name (Spotify green, YouTube Music
     red), title, artist · album, cover, progress, prev / play-pause / next. A playing app wins, else the last one.
     Needs notification access for Headstart (`.media.MediaListenerService`, which does nothing itself; plugin
@@ -172,6 +173,13 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
     permission first if missing.
 
+- **Media** (built in, kind `media`, every device): the media session card on its own, for Spotify, YouTube
+  Music, podcasts… without a ZiQi unit. The card is `plugin.MediaSessionCardView` (sessions, covers from the
+  cover URI, track changes with the queue's direction, settings App / Animation / Cover / Progress); the
+  built-in `widget.MediaWidgetView` only hands it Headstart's texts and icons (`Res`: resource ids, since a
+  plugin's resources are not Headstart's), and ZiQi's Media apps card extends it with the unit's audio source
+  (▶ ends Radio/Music/BT first; the unit's own players and Bluetooth are left out). Unlike Media apps, it also
+  follows the Bluetooth audio session. Its own state (the last app) is in the `media` preferences.
 - **Mobile data** (built in, offered where the device has telephony, no permission needed): reception of the
   unit's own modem: four signal bars, generation (5G / 4G+ / 4G / 3G / 2G; dimmed while there is no mobile data
   connection), operator and signal power (LTE: RSRP in dBm). Bars and dBm glide to new values. Instead it says
@@ -312,7 +320,7 @@ like built-in ones). The interface is the `plugin-api` module (`de.wischbgr.head
   `WidgetCardView`, `HostStyle`) come from Headstart (parent-first class loader).
 - **It must be signed with Headstart's key**; others are ignored (their code would run with Headstart's rights).
   `apiVersion()` returns the `PluginApi.VERSION` it was built with; Headstart loads plugins from
-  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 setArt skips repeated covers, 7 setTrackId with a direction; 3 still loads).
+  `PluginApi.MIN_VERSION` up to its own version (4 added widget settings, 5 the app setting, 6 setArt skips repeated covers, 7 setTrackId with a direction, 8 the media session card and Covers; 3 still loads).
 - Views get a context with the plugin's resources, theme and class loader, so plugin `R` ids work.
 - Installing, updating or removing a plugin while Headstart runs recreates the plugin widgets; without the plugin
   they show "Widget unavailable" and come back when it is installed again (the kinds are kept in `dashboard.json`).

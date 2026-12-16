@@ -7,6 +7,7 @@ import android.widget.ImageButton;
 
 import java.util.List;
 
+import de.wischbgr.headstart.plugin.Covers;
 import de.wischbgr.headstart.plugin.ConfigurableWidget;
 import de.wischbgr.headstart.plugin.WidgetSetting;
 import de.wischbgr.headstart.plugin.WidgetSettings;

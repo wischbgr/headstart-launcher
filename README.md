@@ -16,8 +16,9 @@ which cards the Audio stack holds, tyre pressure warnings and more.
 ![Edit mode with the widget look dialog](docs/images/edit.png)
 
 ### 🎵 One card for all your music
-The **Audio** card stacks Radio, USB music, Bluetooth music and any media app (Spotify, YouTube Music,
-podcasts…). It switches to whatever starts playing.
+The **Media** card shows any media app (Spotify, YouTube Music, podcasts…) on every device: it follows
+whatever plays, or one app you choose. On ZiQi head units the **Audio** card stacks Radio, USB music,
+Bluetooth music and the media apps, and switches to whatever starts playing.
 
 <img src="docs/images/track-change.gif" alt="Skipping a track: the Door animation, recorded on the head unit" width="300" align="right">
 

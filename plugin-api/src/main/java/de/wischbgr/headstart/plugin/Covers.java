@@ -1,4 +1,4 @@
-package de.wischbgr.headstart.ziqi;
+package de.wischbgr.headstart.plugin;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -15,10 +15,11 @@ import java.util.concurrent.Executors;
 /**
  * Loads cover art in the background, from a plain file path or a
  * content: / file: / android.resource: URI (no web URLs: Headstart has no internet permission).
+ * Shared by Headstart's media cards and plugins (plugin API 8).
  */
-final class Covers {
+public final class Covers {
 
-    interface Result {
+    public interface Result {
         /** On the main thread; null if it couldn't be read. */
         void onCover(Bitmap bitmap);
     }
@@ -33,7 +34,7 @@ final class Covers {
      * Decoded at a power-of-two fraction (cheap, while decoding) that still covers the card's larger
      * side, so a huge image file doesn't fill the memory.
      */
-    static void load(View view, String source, Result result) {
+    public static void load(View view, String source, Result result) {
         Context app = view.getContext().getApplicationContext();
         android.util.DisplayMetrics dm = view.getResources().getDisplayMetrics();
         int side = Math.max(view.getWidth(), view.getHeight());
@@ -44,7 +45,7 @@ final class Covers {
         });
     }
 
-    static boolean supported(String source) {
+    public static boolean supported(String source) {
         if (source == null || source.isEmpty()) return false;
         if (source.startsWith("/")) return true;
         String scheme = Uri.parse(source).getScheme();
