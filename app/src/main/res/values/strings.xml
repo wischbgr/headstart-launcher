@@ -133,6 +133,16 @@
     <string name="trip_since">since %1$s</string>
     <string name="trip_reset_done">New trip started</string>
     <string name="builtin_mobile">Mobile data</string>
+    <string name="builtin_app_window">App window</string>
+    <string name="app_window_app">App</string>
+    <string name="app_window_size">Content size</string>
+    <string name="app_window_pick">Pick an app in this card\'s settings\n(edit mode → label button)</string>
+    <string name="app_window_unsupported">App windows need Android 10</string>
+    <string name="app_window_no_root">Needs root to start apps here\nAllow Headstart in APatch → Superuser</string>
+    <string name="app_window_starting">Starting %1$s…</string>
+    <string name="app_window_elsewhere">%1$s is open full screen\nTap to bring it back</string>
+    <string name="app_window_closed">%1$s was closed\nTap to start it</string>
+    <string name="setting_app_choose">Choose an app</string>
     <string name="mobile_no_sim">No SIM</string>
     <string name="mobile_sim_locked">SIM locked</string>
     <string name="mobile_airplane">Airplane mode</string>

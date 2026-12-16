@@ -82,5 +82,10 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Only for the App window root helper (system user) to hand Headstart its binder. -->
+        <provider
+            android:name=".embed.EmbedProvider"
+            android:authorities="${applicationId}.embed"
+            android:exported="false" />
     </application>
 </manifest>

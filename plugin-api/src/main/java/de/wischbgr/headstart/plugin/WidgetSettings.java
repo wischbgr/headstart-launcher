@@ -36,6 +36,11 @@ public final class WidgetSettings {
         return (String) get(key, WidgetSetting.TYPE_CHOICE);
     }
 
+    /** A {@link WidgetSetting#app} setting: the flattened ComponentName, or "" for none. */
+    public String app(String key) {
+        return (String) get(key, WidgetSetting.TYPE_APP);
+    }
+
     public int number(String key) {
         return ((Number) get(key, WidgetSetting.TYPE_SLIDER)).intValue();
     }

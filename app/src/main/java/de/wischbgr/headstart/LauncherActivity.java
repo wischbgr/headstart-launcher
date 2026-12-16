@@ -55,6 +55,7 @@ import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -80,6 +81,8 @@ import de.wischbgr.headstart.ui.PagesAdapter;
 import de.wischbgr.headstart.widget.SafeWidgetHost;
 import de.wischbgr.headstart.widget.SafeWidgetView;
 import de.wischbgr.headstart.widget.WidgetContext;
+import de.wischbgr.headstart.embed.AppWindowView;
+import de.wischbgr.headstart.embed.AppWindows;
 import de.wischbgr.headstart.widget.BuiltinWidget;
 import de.wischbgr.headstart.widget.BuiltinWidgets;
 import de.wischbgr.headstart.widget.WidgetPickerAdapter;
@@ -422,6 +425,14 @@ public class LauncherActivity extends AppCompatActivity
     private void syncDashboard() {
         dashboard.setItems(store.getItems(), this::createItemView);
         updateEmptyHint();
+        // Hidden screens of removed App window cards go (and the apps on them with them).
+        Set<Long> appWindows = new HashSet<>();
+        for (DashboardItem it : store.getItems()) {
+            if (it.type == DashboardItem.TYPE_BUILTIN && BuiltinWidgets.APP_WINDOW.equals(it.builtin)) {
+                appWindows.add(it.id);
+            }
+        }
+        AppWindows.retainOnly(appWindows);
     }
 
     private void updateEmptyHint() {
@@ -457,6 +468,7 @@ public class LauncherActivity extends AppCompatActivity
                 try {
                     View bv = bw.createView(this);
                     WidgetStyler.apply(bv, item);
+                    if (bv instanceof AppWindowView) ((AppWindowView) bv).setItemId(item.id);
                     return bv;
                 } catch (RuntimeException | LinkageError e) {
                     // A broken plugin must not take the launcher down.
@@ -918,12 +930,15 @@ public class LauncherActivity extends AppCompatActivity
         source.getGlobalVisibleRect(bounds);
         Bundle opts = ActivityOptions.makeClipRevealAnimation(source, 0, 0,
                 source.getWidth(), source.getHeight()).toBundle();
-        try {
-            launcherApps.startMainActivity(e.component, e.user, bounds, opts);
-        } catch (RuntimeException ex) {
-            Log.w(TAG, "Launch failed: " + e.key, ex);
-            Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show();
-        }
+        // An app shown in an App window card is moved out of it first.
+        AppWindows.openFullScreen(e.packageName(), () -> {
+            try {
+                launcherApps.startMainActivity(e.component, e.user, bounds, opts);
+            } catch (RuntimeException ex) {
+                Log.w(TAG, "Launch failed: " + e.key, ex);
+                Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void showAppActions(AppEntry e, View anchor) {

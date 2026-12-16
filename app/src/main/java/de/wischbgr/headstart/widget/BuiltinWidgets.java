@@ -14,9 +14,14 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.embed.AppWindowView;
+import de.wischbgr.headstart.embed.AppWindows;
 
 /** Registry of the widgets Headstart draws itself: built-in ones plus those of widget plugins. */
 public final class BuiltinWidgets {
+
+    /** Kind of the App window card (another app running inside the card). */
+    public static final String APP_WINDOW = "app_window";
 
     private static final List<BuiltinWidget> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
             new Simple("clock", R.string.builtin_clock, 300, 130, ClockWidgetView::new),
@@ -27,7 +32,9 @@ public final class BuiltinWidgets {
             new Simple("compass", R.string.builtin_compass, 240, 130, CompassWidgetView::new),
             new Simple("trip", R.string.builtin_trip, 180, 110, TripWidgetView::new),
             new Simple("mobile", R.string.builtin_mobile, 200, 110, MobileWidgetView::new,
-                    c -> c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
+                    c -> c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)),
+            new Simple(APP_WINDOW, R.string.builtin_app_window, 400, 240, AppWindowView::new,
+                    c -> AppWindows.isSupported())
     ));
 
     /** Widgets of the installed plugins; null until loaded (main thread only). */

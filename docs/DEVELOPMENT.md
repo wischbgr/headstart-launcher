@@ -205,6 +205,31 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 - The dashboard page is one long-lived view: widgets are not recreated while paging.
 - The debug overlay (Settings → Debug) uses `FrameMetrics` to measure the frames really rendered during swipes.
 
+- **App window** (`embed/`, kind `app_window`, Android 10 + root only): another app running inside a card,
+  fully usable by touch. Settings: the app (`WidgetSetting.app`, plugin API 5) and the content size (50–100 % of the
+  screen density; 70 % by default). How it works:
+  - Each card gets a hidden screen (a virtual display, flags PUBLIC | OWN_CONTENT_ONLY | DESTROY_CONTENT_ON_REMOVAL).
+    Its content is drawn into a container layer under the card's `SurfaceView` (`IWindowSession.reparentDisplayContent`,
+    as the platform's `ActivityView` does), and Android routes touches into it by itself (a portal input window)
+    wherever Headstart's window has a tap-exclude region (`updateTapExcludeRegion`): the card's visible area minus
+    views above it, none in edit mode.
+  - The screens are owned by a **root helper** (`Helper`), started with `su 1000 -c "CLASSPATH=<apk> app_process …"`.
+    It runs as the system user because Android 10 (`ActivityStackSupervisor.isCallerAllowedToLaunchOnDisplay`) lets
+    an app open further activities on a virtual display only if the app or the system owns it. On a Headstart-owned
+    display, Sygic's splash screen opening its map pushed the whole task out to the main screen. The helper hands
+    its binder (`IEmbedHelper`) to Headstart through the non-exported `EmbedProvider`, accepts calls only from
+    Headstart's uid, and exits when Headstart closes its stdin (so its screens, and the apps on them, end with Headstart).
+  - Starting an app on a screen and moving tasks between screens go through a long-lived `su` shell (`RootShell`:
+    `cmd activity start-activity --display`, `cmd activity display move-stack`). The task list comes from
+    `cmd activity stack list`, read again whenever a root `logcat -b events` stream reports a task event (no polling).
+  - ZiQi's own `ActivityView` can't be used: it registers a task listener that needs MANAGE_ACTIVITY_STACKS (signature)
+    and would crash Headstart. The hidden-API check is passed with "double reflection" (`Hidden`), which Android 11 blocks.
+  - An app is in one place only. The card starts its app the first time; opened full screen (Headstart's drawer and
+    dashboard icons move it out of the card first, see `AppWindows.openFullScreen`), the card says so and a tap brings
+    it back; closed (Back inside the card), a tap starts it again.
+  - Not used: an APatch module. Making Headstart a privileged app gives ACTIVITY_EMBEDDING, which only helps apps
+    that declare `allowEmbedded`; the permission that would help (INTERNAL_SYSTEM_WINDOW) is signature-only.
+
 ## Layout of the code
 
 ```
@@ -214,6 +239,8 @@ de.wischbgr.headstart
 ├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
 ├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
 │              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
+├── embed/     AppWindowView (App window card), AppWindows (screens, tasks), Helper (root helper, system user),
+│              HelperClient, EmbedProvider, RootShell, TaskList, Hidden; aidl/…/IEmbedHelper.aidl
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter
 │              GpsWidgetView, WidgetPlugins (finds and loads plugin APKs),
 │              PanelWidgetView (drawn widget base), SmoothValue, MobileWidgetView,

@@ -2,7 +2,7 @@ package de.wischbgr.headstart.plugin;
 
 /**
  * One setting of a widget, shown by Headstart in the widget's menu (edit mode → label button)
- * above the look settings. Create with {@link #onOff}, {@link #choice} or {@link #slider};
+ * above the look settings. Create with {@link #onOff}, {@link #choice}, {@link #slider} or {@link #app};
  * the values are saved per placed widget and handed to {@link ConfigurableWidget#applySettings}.
  * Keys are saved in Headstart's dashboard: never change them after release.
  */
@@ -11,6 +11,8 @@ public final class WidgetSetting {
     public static final int TYPE_ON_OFF = 0;
     public static final int TYPE_CHOICE = 1;
     public static final int TYPE_SLIDER = 2;
+    /** Since plugin API 5. */
+    public static final int TYPE_APP = 3;
 
     public final int type;
     public final String key;
@@ -19,7 +21,10 @@ public final class WidgetSetting {
     /** {@link #TYPE_ON_OFF}: the default. */
     public final boolean defaultOn;
 
-    /** {@link #TYPE_CHOICE}: the saved values, their names (same order) and the default value. */
+    /**
+     * {@link #TYPE_CHOICE}: the saved values, their names (same order) and the default value.
+     * {@link #TYPE_APP}: values and names are null, the default value is "" (no app).
+     */
     public final String[] values;
     public final CharSequence[] names;
     public final String defaultValue;
@@ -83,6 +88,15 @@ public final class WidgetSetting {
                 0, 0, 0, 0, null);
     }
 
+    /**
+     * An app from the app drawer, picked from a list. The value is the app's launch activity as a
+     * flattened ComponentName ({@code ComponentName.unflattenFromString}), or "" while none is
+     * picked. Since plugin API 5.
+     */
+    public static WidgetSetting app(String key, CharSequence label) {
+        return new WidgetSetting(TYPE_APP, key, label, false, null, null, "", 0, 0, 0, 0, null);
+    }
+
     /** A whole number from min to max in steps of step, shown with unit after it (e.g. "%", " s"). */
     public static WidgetSetting slider(String key, CharSequence label, int min, int max, int step,
                                        int defaultNumber, String unit) {
@@ -129,6 +143,8 @@ public final class WidgetSetting {
                 if (!(value instanceof String)) return false;
                 for (String v : values) if (v.equals(value)) return true;
                 return false;
+            case TYPE_APP:
+                return value instanceof String;
             case TYPE_SLIDER:
                 if (!(value instanceof Number)) return false;
                 int n = ((Number) value).intValue();
@@ -144,6 +160,7 @@ public final class WidgetSetting {
             case TYPE_ON_OFF:
                 return defaultOn;
             case TYPE_CHOICE:
+            case TYPE_APP:
                 return defaultValue;
             default:
                 return defaultNumber;

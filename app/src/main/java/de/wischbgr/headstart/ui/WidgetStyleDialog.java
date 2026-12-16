@@ -3,6 +3,7 @@ package de.wischbgr.headstart.ui;
 import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -25,7 +26,9 @@ import com.google.android.material.slider.Slider;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.wischbgr.headstart.HeadstartApp;
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.model.AppEntry;
 import de.wischbgr.headstart.model.DashboardItem;
 import de.wischbgr.headstart.plugin.WidgetSetting;
 import de.wischbgr.headstart.settings.ColorPickerDialog;
@@ -269,9 +272,37 @@ public final class WidgetStyleDialog {
                 });
                 break;
             }
+            case WidgetSetting.TYPE_APP: {
+                ChipGroup g = row(root, s.label, chipGroup());
+                Chip c = chip(g, "", v -> pickApp(s));
+                settingSyncs.add(() -> {
+                    String key = (String) settingValue(s);
+                    AppEntry e = key.isEmpty() ? null : HeadstartApp.get().apps().find(key);
+                    c.setChecked(false);
+                    c.setText(e != null ? e.label : activity.getString(key.isEmpty()
+                            ? R.string.setting_app_choose : R.string.app_not_installed));
+                    if (e != null) {
+                        c.setChipIcon(new BitmapDrawable(activity.getResources(), e.icon));
+                        c.setChipIconVisible(true);
+                    } else {
+                        c.setChipIconVisible(false);
+                    }
+                });
+                break;
+            }
             default:
                 break; // a type from a newer API: not shown
         }
+    }
+
+    /** The app list of the drawer; the pick is saved right away. No title (the screen is low). */
+    private void pickApp(WidgetSetting s) {
+        sync(); // undo the chip's own toggle
+        List<AppEntry> apps = HeadstartApp.get().apps().getApps();
+        AppPickerAdapter a = new AppPickerAdapter(activity, apps);
+        new MaterialAlertDialogBuilder(activity)
+                .setAdapter(a, (d, which) -> setSetting(s, a.getItem(which).key))
+                .show();
     }
 
     /** Controls follow the item. */

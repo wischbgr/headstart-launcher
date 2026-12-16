@@ -36,6 +36,11 @@ after a long stop.
 
 There is also a **Mobile data** signal card, a **GPS** status card and a big **Clock**.
 
+### 🗺️ Any app inside a card
+The **App window** card runs another app right on the dashboard, fully usable by touch: a live navigation map
+next to your music, for example. Pick the app in the card's settings. Android 10 only, and it needs root
+(APatch, Magisk…: allow Headstart as a superuser app).
+
 ### 🗂️ App drawer with large tiles
 Swipe left for your apps: alphabetical pages of large tiles that are easy to hit while driving.
 Hide apps you never use; they go into a folder at the end.

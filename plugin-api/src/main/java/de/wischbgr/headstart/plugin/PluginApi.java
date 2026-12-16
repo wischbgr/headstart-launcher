@@ -11,8 +11,9 @@ public final class PluginApi {
      * This API's version. A plugin returns the one it was built with: Headstart loads it if it lies
      * between {@link #MIN_VERSION} and its own VERSION (an older Headstart ignores newer plugins).
      * 4: {@link ConfigurableWidget} (widget settings).
+     * 5: {@link WidgetSetting#app} (app picker setting).
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     /** The oldest plugin API version this Headstart still loads (no incompatible change since). */
     public static final int MIN_VERSION = 3;
