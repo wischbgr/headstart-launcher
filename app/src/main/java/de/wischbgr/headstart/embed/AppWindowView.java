@@ -52,7 +52,7 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         AppWindows.Listener {
 
     private static final String K_APP = "app";
-    private static final String K_SIZE = "size";
+    private static final String K_DPI = "dpi";
     /** How long a start may take before the card says the app was closed. */
     private static final long START_GRACE_MS = 8000;
 
@@ -72,7 +72,8 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
 
     private AppWindows.Slot slot;
     private String component = "";
-    private int sizePercent = 70;
+    /** Screen density the app sees: lower shows more of it, smaller. */
+    private int dpi = 168;
     private boolean surfaceReady;
     /** applySettings ran: until then the app is unknown (and must not replace the slot's app). */
     private boolean configured;
@@ -123,13 +124,13 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         Context c = getContext();
         return Arrays.asList(
                 WidgetSetting.app(K_APP, c.getText(R.string.app_window_app)),
-                WidgetSetting.slider(K_SIZE, c.getText(R.string.app_window_size), 50, 100, 5, 70, "%"));
+                WidgetSetting.slider(K_DPI, c.getText(R.string.app_window_dpi), 120, 240, 8, 168, ""));
     }
 
     @Override
     public void applySettings(WidgetSettings values) {
         component = values.app(K_APP);
-        sizePercent = values.number(K_SIZE);
+        dpi = values.number(K_DPI);
         configured = true;
         ensureDisplay();
         update();
@@ -161,7 +162,7 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
     // ------------------------------------------------------------------ hidden screen
 
     private int densityDpi() {
-        return Math.max(60, getResources().getDisplayMetrics().densityDpi * sizePercent / 100);
+        return dpi;
     }
 
     /** Creates or resizes the card's hidden screen (via the helper); a new app gets a new screen. */

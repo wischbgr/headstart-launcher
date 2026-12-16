@@ -135,7 +135,7 @@
     <string name="builtin_mobile">Mobile data</string>
     <string name="builtin_app_window">App window</string>
     <string name="app_window_app">App</string>
-    <string name="app_window_size">Content size</string>
+    <string name="app_window_dpi">DPI</string>
     <string name="app_window_pick">Pick an app in this card\'s settings\n(edit mode → label button)</string>
     <string name="app_window_unsupported">App windows need Android 10</string>
     <string name="app_window_no_root">Needs root to start apps here\nAllow Headstart in APatch → Superuser</string>
