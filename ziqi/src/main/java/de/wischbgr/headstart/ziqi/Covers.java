@@ -13,7 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Loads cover art in the background, scaled down to the card size: from a plain file path or a
+ * Loads cover art in the background, from a plain file path or a
  * content: / file: / android.resource: URI (no web URLs: Headstart has no internet permission).
  */
 final class Covers {
@@ -29,8 +29,15 @@ final class Covers {
         return t;
     });
 
-    static void load(View view, String source, int maxPx, Result result) {
+    /**
+     * Decoded at a power-of-two fraction (cheap, while decoding) that still covers the card's larger
+     * side: the card shrinks it the rest of the way to the cover's place.
+     */
+    static void load(View view, String source, Result result) {
         Context app = view.getContext().getApplicationContext();
+        android.util.DisplayMetrics dm = view.getResources().getDisplayMetrics();
+        int side = Math.max(view.getWidth(), view.getHeight());
+        int maxPx = side > 0 ? side : Math.max(dm.widthPixels, dm.heightPixels);
         EXEC.execute(() -> {
             Bitmap bm = decode(app, source, maxPx);
             view.post(() -> result.onCover(bm));
@@ -65,18 +72,10 @@ final class Covers {
             try (InputStream in = open(c, source)) {
                 bm = in == null ? null : BitmapFactory.decodeStream(in, null, o);
             }
-            return scale(bm, max);
+            return bm;
         } catch (Exception | OutOfMemoryError e) {
             return null;
         }
-    }
-
-    /** Scaled to fit max × max (a new bitmap only if it is larger). */
-    static Bitmap scale(Bitmap bm, int max) {
-        if (bm == null || (bm.getWidth() <= max && bm.getHeight() <= max)) return bm;
-        float s = max / (float) Math.max(bm.getWidth(), bm.getHeight());
-        return Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(bm.getWidth() * s)),
-                Math.max(1, Math.round(bm.getHeight() * s)), true);
     }
 
     private Covers() {

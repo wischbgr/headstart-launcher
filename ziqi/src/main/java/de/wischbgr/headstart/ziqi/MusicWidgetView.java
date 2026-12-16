@@ -121,7 +121,7 @@ public class MusicWidgetView extends CarServiceCard implements ConfigurableWidge
         }
         if (f.equals(coverFile)) return;
         coverFile = f;
-        Covers.load(this, CarKeys.MEDIA_COVER_URI + f, Math.round(160 * density), bm -> {
+        Covers.load(this, CarKeys.MEDIA_COVER_URI + f, bm -> {
             if (f.equals(coverFile)) setArt(bm);
         });
     }

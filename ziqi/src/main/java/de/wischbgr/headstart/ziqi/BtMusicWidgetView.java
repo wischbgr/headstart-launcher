@@ -110,7 +110,7 @@ public class BtMusicWidgetView extends CarServiceCard implements ConfigurableWid
             setArt(null);
             return;
         }
-        Covers.load(this, path, Math.round(160 * density), bm -> {
+        Covers.load(this, path, bm -> {
             if (path.equals(cover)) setArt(bm);
         });
     }

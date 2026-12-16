@@ -460,12 +460,14 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         return null;
     }
 
-    /** Cover art, scaled down once per bitmap the app hands over. */
+    /**
+     * Cover art as the app hands it over: the card shrinks it to its place and skips the same picture
+     * again, both in the background (each metadata read is a new Bitmap object, also for the same cover).
+     */
     private void showArt(Bitmap b) {
-        // Each metadata read hands over a new Bitmap object, also for the same cover.
-        if (b == artSource || (b != null && artSource != null && b.sameAs(artSource))) return;
+        if (b == artSource) return;
         artSource = b;
-        setArt(Covers.scale(b, Math.round(160 * density)));
+        setArt(b);
     }
 
     /** Drops a cover that came from a URI (showArt only knows bitmaps). */
@@ -485,7 +487,7 @@ public class MediaAppWidgetView extends CarServiceCard implements ConfigurableWi
         }
         if (uri.equals(artUri)) return;
         artUri = uri;
-        Covers.load(this, uri, Math.round(160 * density), loaded -> {
+        Covers.load(this, uri, loaded -> {
             if (!uri.equals(artUri)) return;
             artSource = null;
             setArt(loaded);
