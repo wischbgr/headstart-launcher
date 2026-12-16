@@ -2,6 +2,7 @@ package de.wischbgr.headstart.ui;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -282,7 +283,10 @@ public final class WidgetStyleDialog {
                     c.setText(e != null ? e.label : activity.getString(key.isEmpty()
                             ? R.string.setting_app_choose : R.string.app_not_installed));
                     if (e != null) {
-                        c.setChipIcon(new BitmapDrawable(activity.getResources(), e.icon));
+                        // The chip's ripple draws its icon in software, which can't draw a hardware bitmap.
+                        Bitmap icon = e.icon.getConfig() == Bitmap.Config.HARDWARE
+                                ? e.icon.copy(Bitmap.Config.ARGB_8888, false) : e.icon;
+                        c.setChipIcon(new BitmapDrawable(activity.getResources(), icon));
                         c.setChipIconVisible(true);
                     } else {
                         c.setChipIconVisible(false);
