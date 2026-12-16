@@ -94,6 +94,23 @@
     <string name="mtk_blocker_copied">No root for Headstart. Copied: %1$s\nPaste it in Termux, then reboot.</string>
     <string name="mtk_blocker_copied_no_termux">No root for Headstart and no Termux. Copied: %1$s\nRun it in any root shell, then reboot.</string>
     <string name="mtk_blocker_reboot_pending">Changed: takes effect after a reboot.</string>
+    <string name="section_backup">Backup</string>
+    <string name="backup_save">Backup</string>
+    <string name="backup_save_summary">Save layout, widget settings, settings and images to a JSON file</string>
+    <string name="backup_restore">Restore</string>
+    <string name="backup_restore_summary">Replace layout and settings with those of a backup file</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_save_failed">Couldn\'t save the backup</string>
+    <string name="backup_invalid">That file isn\'t a Headstart backup (or it is damaged)</string>
+    <string name="backup_restore_title">Restore backup?</string>
+    <string name="backup_restore_message">Backup from %1$s (Headstart %2$s), %3$s.\n\nThe current layout and settings are replaced. App widgets that aren\'t on this unit any more show as unavailable.</string>
+    <plurals name="backup_items">
+        <item quantity="one">%d item on the dashboard</item>
+        <item quantity="other">%d items on the dashboard</item>
+    </plurals>
+    <string name="backup_restore_confirm">Restore</string>
+    <string name="backup_restored">Backup restored</string>
+    <string name="backup_restore_failed">Restoring failed; layout and settings may be incomplete</string>
     <string name="section_debug">Debug</string>
     <string name="show_fps">Show FPS / jank overlay</string>
     <string name="version">Version</string>

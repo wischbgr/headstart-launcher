@@ -182,7 +182,15 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   from the card also switches the source.
 - **Settings** (gear in the edit toolbar): dashboard grid size, show labels, drawer columns/rows,
   hidden apps, background (solid colour, image with a crop dialog, or **System & Live Wallpaper**),
-  FPS/jank overlay; About: version and Source, a link to the GitHub project (opens the browser). "System & Live Wallpaper" makes the launcher window see-through over Android's wallpaper and opens
+  FPS/jank overlay; About: version and Source, a link to the GitHub project (opens the browser).
+  **Backup** (`settings/Backup`): Backup writes one JSON file through Android's file picker (DocumentsUI; name
+  `headstart-backup-<date>.json`): the dashboard (items, widget settings, styles), the settings and the images
+  they use (action icons, the own background image, base64), but no running state (trip counter, last media
+  app) and not the MediaTek blocker. Restore reads and checks the whole file first, asks (date, version, item
+  count), then replaces images, settings and layout (the layout last: grid changes save the old one) and the
+  launcher rebuilds itself (`Prefs.K_RESTORED` → `recreate()`). App widget ids are kept only if they still show
+  the same widget; others are bound anew when shown (needs the bind permission; otherwise "unavailable"), and
+  ids the old layout no longer uses are given back. "System & Live Wallpaper" makes the launcher window see-through over Android's wallpaper and opens
   Android's wallpaper chooser (incl. the live wallpaper picker). Page swipes set the wallpaper offsets (parallax),
   taps on empty dashboard space are sent to the wallpaper (`COMMAND_TAP`). Switching into or out of this mode
   recreates the activity: the window surface is only see-through if it is created that way.

@@ -51,6 +51,11 @@ public class SettingsActivity extends AppCompatActivity {
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             });
 
+    private final ActivityResultLauncher<String> backupTo = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/json"), this::writeBackup);
+    private final ActivityResultLauncher<String[]> restoreFrom = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::readBackup);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -102,6 +107,12 @@ public class SettingsActivity extends AppCompatActivity {
             blockerRow();
         }
 
+        section(R.string.section_backup);
+        row(R.string.backup_save, () -> getString(R.string.backup_save_summary), v -> backupTo.launch(
+                "headstart-backup-" + new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date()) + ".json"));
+        row(R.string.backup_restore, () -> getString(R.string.backup_restore_summary),
+                v -> restoreFrom.launch(new String[]{"application/json", "application/octet-stream", "text/*"}));
+
         section(R.string.section_debug);
         switchRow(R.string.show_fps, prefs::isShowFps, prefs::setShowFps);
 
@@ -113,6 +124,69 @@ public class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshAll();
+    }
+
+    // --- Backup ---------------------------------------------------------------------------------
+
+    private void writeBackup(android.net.Uri uri) {
+        if (uri == null) return;
+        rootExecutor.execute(() -> {
+            boolean ok;
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new java.io.IOException("no stream");
+                Backup.write(this, out);
+                ok = true;
+            } catch (Exception e) {
+                android.util.Log.w("Settings", "backup failed", e);
+                ok = false;
+            }
+            boolean done = ok;
+            runOnUiThread(() -> Toast.makeText(this, done ? R.string.backup_saved : R.string.backup_save_failed,
+                    Toast.LENGTH_LONG).show());
+        });
+    }
+
+    private void readBackup(android.net.Uri uri) {
+        if (uri == null) return;
+        rootExecutor.execute(() -> {
+            Backup.Contents contents;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("no stream");
+                contents = Backup.read(in);
+            } catch (Exception e) {
+                android.util.Log.w("Settings", "reading backup failed", e);
+                contents = null;
+            }
+            Backup.Contents read = contents;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (read == null) {
+                    Toast.makeText(this, R.string.backup_invalid, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String when = read.created > 0 ? android.text.format.DateFormat.getMediumDateFormat(this)
+                        .format(new java.util.Date(read.created)) + " " + android.text.format.DateFormat
+                        .getTimeFormat(this).format(new java.util.Date(read.created)) : "?";
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.backup_restore_title)
+                        .setMessage(getString(R.string.backup_restore_message, when, read.app,
+                                getResources().getQuantityString(R.plurals.backup_items, read.items, read.items)))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.backup_restore_confirm, (d, w) -> restoreBackup(read))
+                        .show();
+            });
+        });
+    }
+
+    private void restoreBackup(Backup.Contents contents) {
+        try {
+            Backup.apply(this, contents);
+            Toast.makeText(this, R.string.backup_restored, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            android.util.Log.w("Settings", "restore failed", e);
+            Toast.makeText(this, R.string.backup_restore_failed, Toast.LENGTH_LONG).show();
+        }
         refreshAll();
     }
 

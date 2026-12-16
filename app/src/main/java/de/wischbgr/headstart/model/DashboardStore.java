@@ -67,6 +67,19 @@ public final class DashboardStore {
         if (cols != prefCols || rows != prefRows) setGrid(prefCols, prefRows);
     }
 
+    /** Replaces the layout with another one (a restored backup) and saves it. */
+    public void replace(JSONObject json, int prefCols, int prefRows) throws java.io.IOException {
+        FileOutputStream out = file.startWrite();
+        try {
+            out.write(json.toString(1).getBytes(StandardCharsets.UTF_8));
+            file.finishWrite(out);
+        } catch (Exception e) {
+            file.failWrite(out);
+            throw e instanceof java.io.IOException ? (java.io.IOException) e : new java.io.IOException(e);
+        }
+        load(prefCols, prefRows);
+    }
+
     public void save() {
         FileOutputStream out = null;
         try {

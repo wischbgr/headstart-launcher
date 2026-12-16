@@ -95,7 +95,7 @@ public class LauncherActivity extends AppCompatActivity
         implements DashboardView.Listener, SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final String TAG = "Headstart";
-    private static final int WIDGET_HOST_ID = 0x4853;
+    public static final int WIDGET_HOST_ID = 0x4853;
     private static final int REQ_BIND_WIDGET = 101;
     private static final int REQ_CONFIGURE_WIDGET = 102;
     private static final String STATE_PENDING_WIDGET = "pending_widget";
@@ -1047,6 +1047,10 @@ public class LauncherActivity extends AppCompatActivity
                 break;
             case Prefs.K_SHOW_FPS:
                 updateFpsOverlay();
+                break;
+            case Prefs.K_RESTORED:
+                // A backup replaced layout and settings: build everything anew from them.
+                recreate();
                 break;
             default:
                 break;

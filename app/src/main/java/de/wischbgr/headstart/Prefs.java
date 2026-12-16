@@ -23,6 +23,8 @@ public final class Prefs {
     public static final String K_HIDDEN = "hidden_apps";
     public static final String K_SHOW_FPS = "show_fps";
     public static final String K_DRAWER_STYLE = "drawer_style";
+    /** Set when a backup was restored: the launcher rebuilds itself from the new layout. */
+    public static final String K_RESTORED = "restored_at";
     /** HostStyle.TRACK_* animation of media card covers on a track change. */
     /** Removed setting (now per widget), read once by HeadstartApp to move it. */
     private static final String K_TRACK_ANIM = "track_anim";
@@ -151,6 +153,11 @@ public final class Prefs {
 
     public void setShowFps(boolean v) {
         sp.edit().putBoolean(K_SHOW_FPS, v).apply();
+    }
+
+    /** A backup was restored (layout, settings and images replaced): see {@link #K_RESTORED}. */
+    public void markRestored() {
+        sp.edit().putLong(K_RESTORED, System.currentTimeMillis()).putLong(K_BG_STAMP, System.currentTimeMillis()).apply();
     }
 
     public static File backgroundFile(Context context) {
