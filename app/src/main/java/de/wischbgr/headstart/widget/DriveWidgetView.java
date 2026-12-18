@@ -14,13 +14,15 @@ import de.wischbgr.headstart.plugin.WidgetSetting;
 /**
  * Base of the driving widgets (speed, altitude, heading, trip): a {@link PanelWidgetView} fed by
  * {@link LocationHub}; values glide to each new fix. Tapping asks for the location permission if
- * it is missing, otherwise {@link #onDriveTap()} (by default: open the GPS app).
+ * it is missing, otherwise runs the user's Tap action, else {@link #onDriveTap()} (by default:
+ * nothing; Trip resets). A widget that does nothing on a tap doesn't take it (no ripple; the tap
+ * reaches the dashboard behind it).
  */
 abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Listener, TapActionWidget {
 
     private static final String TAG = "DriveWidget";
     private static final int REQ_LOCATION = 0x6750;
-    /** Tap opens the first installed: GPS Test (Chartcross), then the head unit's GPS app. */
+    /** The GPS card's tap opens the first installed: GPS Test (Chartcross), then the head unit's GPS app. */
     static final String[] GPS_APPS = {"com.chartcross.gpstest", "android.car.app.gps"};
     /** Speed below this counts as standing (GPS speed jitters around 1 km/h when parked). */
     static final float STANDING_KMH = 2f;
@@ -38,6 +40,7 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
     protected abstract void onNewFix(Location l, long animMs, long now);
 
     private java.util.function.BooleanSupplier tapAction;
+    private boolean hasTapAction;
 
     @Override
     protected final void onTap() {
@@ -45,10 +48,10 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
         else if (tapAction == null || !tapAction.getAsBoolean()) onDriveTap();
     }
 
-    /** Opening the GPS app can be replaced by the user's Tap action (a widget with its own tap, like Trip, returns null). */
+    /** Nothing by default; the user's Tap action can set one (a widget with its own tap, like Trip, returns null). */
     @Override
     public CharSequence defaultTapName() {
-        return getContext().getText(R.string.action_gps_app);
+        return getContext().getText(R.string.action_none);
     }
 
     @Override
@@ -56,8 +59,19 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
         tapAction = action;
     }
 
+    @Override
+    public void setHasTapAction(boolean has) {
+        hasTapAction = has;
+        updateClickable();
+    }
+
+    /** The widget's own tap, after the permission and the user's action. */
     protected void onDriveTap() {
-        openGpsApp(getContext());
+    }
+
+    /** Taps are taken while there is something to do: ask for the permission, the user's action, an own tap. */
+    private void updateClickable() {
+        setClickable(!hub.permitted() || hasTapAction || defaultTapName() == null);
     }
 
     // ------------------------------------------------------------------ location
@@ -66,6 +80,7 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         hub.add(this);
+        updateClickable();
     }
 
     @Override
@@ -92,6 +107,7 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
 
     @Override
     public void onStatus() {
+        updateClickable(); // e.g. the permission was granted
         invalidate();
     }
 

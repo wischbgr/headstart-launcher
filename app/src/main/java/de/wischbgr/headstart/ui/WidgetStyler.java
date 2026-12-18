@@ -77,7 +77,10 @@ public final class WidgetStyler {
     private static void applyActions(View v, DashboardItem item) {
         boolean longPress = WidgetAction.of(item, WidgetAction.K_LONG) != null;
         if (WidgetAction.defaultTapName(v) != null) {
-            v.setLongClickable(longPress); // its own tap and ripple stay
+            // Its own tap and ripple stay; it knows when to take taps.
+            ((de.wischbgr.headstart.widget.TapActionWidget) v).setHasTapAction(
+                    WidgetAction.of(item, WidgetAction.K_TAP) != null);
+            v.setLongClickable(longPress);
             return;
         }
         boolean tap = WidgetAction.of(item, WidgetAction.K_TAP) != null;

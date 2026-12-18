@@ -381,10 +381,12 @@ or the menu's Reset drops them. Only a widget with an action takes touches; else
 it as before (live wallpaper). The listeners are set when the view is created (`R.id.widget_actions` tag);
 `WidgetStyler` switches clickable / long-clickable and the corner-shaped ripple with the settings.
 
-Widgets whose tap may be replaced implement `widget.TapActionWidget`: GPS, Speed, Altitude and Compass open a
-GPS app by default (the Tap row and the picker's first row say "GPS app"). Their own tap still decides first:
-without the location permission a tap asks for it, as before; then the user's action runs, else the GPS app.
-Trip keeps its tap (reset) and gets no rows; plugin widgets and the App window get none.
+Widgets whose tap is decided together with the setting implement `widget.TapActionWidget`: the GPS card opens a
+GPS app by default (the Tap row and the picker's first row say "GPS app"); Speed, Altitude and Compass do
+nothing by default ("None"). Their own tap still decides first: without the location permission a tap asks for
+it, as before; then the user's action runs, else the default. With nothing to do (permission granted, no
+action) Speed, Altitude and Compass don't take taps. Trip keeps its tap (reset) and gets no rows; plugin
+widgets and the App window get none.
 
 The settings of Headstart's widgets (defaults first):
 
