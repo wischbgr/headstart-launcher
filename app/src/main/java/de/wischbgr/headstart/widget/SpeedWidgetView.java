@@ -103,8 +103,12 @@ public class SpeedWidgetView extends DriveWidgetView implements ConfigurableWidg
             c.drawLine(cx + cos * t0, cy + sin * t0, cx + cos * t1, cy + sin * t1, ticks);
         }
         float sweep = SWEEP * Math.min(1f, v / max);
-        if (sweep > 0.3f) {
+        if (sweep > 0f) {
+            // The round end makes even a tiny sweep a whole dot: it fades in over the first stretch
+            // as long as the end is wide, instead of popping up at the first km/h.
+            float capDeg = (float) Math.toDegrees(stroke / r);
             fill.setStrokeWidth(stroke);
+            fill.setAlpha(Math.round(255 * Math.min(1f, sweep / capDeg)));
             c.drawArc(arc, START, sweep, false, fill);
         }
 
