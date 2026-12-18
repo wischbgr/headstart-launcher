@@ -16,7 +16,7 @@ import de.wischbgr.headstart.plugin.WidgetSetting;
  * {@link LocationHub}; values glide to each new fix. Tapping asks for the location permission if
  * it is missing, otherwise {@link #onDriveTap()} (by default: open the GPS app).
  */
-abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Listener {
+abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Listener, TapActionWidget {
 
     private static final String TAG = "DriveWidget";
     private static final int REQ_LOCATION = 0x6750;
@@ -37,10 +37,23 @@ abstract class DriveWidgetView extends PanelWidgetView implements LocationHub.Li
     /** A new fix: set the targets of the smooth values. */
     protected abstract void onNewFix(Location l, long animMs, long now);
 
+    private java.util.function.BooleanSupplier tapAction;
+
     @Override
     protected final void onTap() {
         if (!hub.permitted()) requestPermission();
-        else onDriveTap();
+        else if (tapAction == null || !tapAction.getAsBoolean()) onDriveTap();
+    }
+
+    /** Opening the GPS app can be replaced by the user's Tap action (a widget with its own tap, like Trip, returns null). */
+    @Override
+    public CharSequence defaultTapName() {
+        return getContext().getText(R.string.action_gps_app);
+    }
+
+    @Override
+    public void setTapAction(java.util.function.BooleanSupplier action) {
+        tapAction = action;
     }
 
     protected void onDriveTap() {

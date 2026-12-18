@@ -1,9 +1,12 @@
 package de.wischbgr.headstart.ui;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.DisplayMetrics;
@@ -29,6 +32,8 @@ import java.util.List;
 
 import de.wischbgr.headstart.HeadstartApp;
 import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.actions.ActionController;
+import de.wischbgr.headstart.actions.WidgetAction;
 import de.wischbgr.headstart.model.AppEntry;
 import de.wischbgr.headstart.model.DashboardItem;
 import de.wischbgr.headstart.plugin.WidgetSetting;
@@ -36,7 +41,8 @@ import de.wischbgr.headstart.settings.ColorPickerDialog;
 
 /**
  * Menu of one dashboard widget: first the widget's own settings, if it has any (see
- * ConfigurableWidget), then its look, like the settings of Device Info's widgets: background
+ * ConfigurableWidget), and for Headstart's widgets without a tap action of their own what a tap
+ * and a long press start (see WidgetAction), then its look, like the settings of Device Info's widgets: background
  * (default or a colour), transparency, corner radius and text colour. Every change is shown on the
  * dashboard right away; the dialog sits on the side away from the widget and doesn't dim it.
  * No title and no buttons (the screen is low): Back or a tap outside closes it.
@@ -53,6 +59,8 @@ public final class WidgetStyleDialog {
     private final boolean hasText;
     private final boolean hasHeader;
     private final List<WidgetSetting> settings;
+    private final ActionController actions;
+    private final boolean hasActions;
     /** Brings each settings control in line with the item. */
     private final List<Runnable> settingSyncs = new ArrayList<>();
 
@@ -67,7 +75,8 @@ public final class WidgetStyleDialog {
      * @param target the widget's view on the dashboard (preview)
      * @param onSave called once when the dialog closes after a change
      */
-    public WidgetStyleDialog(Activity activity, DashboardItem item, View target, Runnable onSave) {
+    public WidgetStyleDialog(Activity activity, DashboardItem item, View target, ActionController actions,
+                             Runnable onSave) {
         this.activity = activity;
         this.item = item;
         this.target = target;
@@ -78,6 +87,8 @@ public final class WidgetStyleDialog {
         this.hasText = WidgetStyler.hasText(target);
         this.hasHeader = WidgetStyler.hasHeader(target);
         this.settings = WidgetStyler.settings(target);
+        this.actions = actions;
+        this.hasActions = actions != null && WidgetStyler.hasActions(target);
     }
 
     private int dp(float v) {
@@ -90,7 +101,11 @@ public final class WidgetStyleDialog {
         root.setPadding(dp(20), dp(12), dp(16), dp(4));
 
         for (WidgetSetting s : settings) settingRow(root, s);
-        if (!settings.isEmpty()) {
+        if (hasActions) {
+            actionRow(root, R.string.widget_tap, WidgetAction.K_TAP, WidgetAction.defaultTapName(target));
+            actionRow(root, R.string.widget_long_press, WidgetAction.K_LONG, null);
+        }
+        if (!settings.isEmpty() || hasActions) {
             View divider = new View(activity);
             divider.setBackgroundColor(0x33FFFFFF);
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
@@ -157,9 +172,15 @@ public final class WidgetStyleDialog {
         reset = new MaterialButton(activity, null, androidx.appcompat.R.attr.borderlessButtonStyle);
         reset.setText(R.string.style_reset);
         reset.setOnClickListener(v -> {
+            WidgetAction tap = WidgetAction.of(item, WidgetAction.K_TAP);
+            WidgetAction longPress = WidgetAction.of(item, WidgetAction.K_LONG);
             item.resetStyle();
             item.settings.clear();
             changedStyle();
+            // Shortcuts no longer used are unpinned.
+            for (WidgetAction a : new WidgetAction[]{tap, longPress}) {
+                if (a != null && a.isShortcut() && actions != null) actions.updatePins(a.pkg);
+            }
         });
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -296,6 +317,46 @@ public final class WidgetStyleDialog {
             }
             default:
                 break; // a type from a newer API: not shown
+        }
+    }
+
+    /**
+     * Tap or Long press: a chip with the action (app icon and name) or "None"; a tap on it opens the
+     * action picker (None, an app, or one of its actions). The pick is saved right away.
+     */
+    /** @param noneName what happens while nothing is picked (the widget's own tap), null: nothing ("None") */
+    private void actionRow(LinearLayout root, int label, String key, CharSequence noneName) {
+        ChipGroup g = row(root, label, chipGroup());
+        Chip c = chip(g, "", v -> {
+            sync(); // undo the chip's own toggle
+            actions.choose(WidgetAction.of(item, key), noneName, a -> {
+                if (a == null) item.settings.remove(key);
+                else item.settings.put(key, a.toValue());
+                changedStyle();
+            });
+        });
+        settingSyncs.add(() -> {
+            WidgetAction a = WidgetAction.of(item, key);
+            Drawable icon = a != null ? appIcon(a.pkg) : null;
+            c.setChecked(false);
+            c.setText(a == null ? (noneName != null ? noneName : activity.getString(R.string.action_none))
+                    : icon == null ? activity.getString(R.string.app_not_installed) : a.label);
+            c.setChipIcon(icon);
+            c.setChipIconVisible(icon != null);
+        });
+    }
+
+    /** The app's icon as a software bitmap (the chip's ripple can't draw hardware bitmaps); null if it is gone. */
+    private Drawable appIcon(String pkg) {
+        try {
+            Drawable d = activity.getPackageManager().getApplicationIcon(pkg);
+            int size = dp(36);
+            Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            d.setBounds(0, 0, size, size);
+            d.draw(new Canvas(b));
+            return new BitmapDrawable(activity.getResources(), b);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
         }
     }
 

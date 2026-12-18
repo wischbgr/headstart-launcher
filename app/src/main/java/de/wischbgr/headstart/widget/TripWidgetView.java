@@ -103,6 +103,12 @@ public class TripWidgetView extends DriveWidgetView implements TripCounter.Liste
         postInvalidateOnAnimation();
     }
 
+    /** A tap resets the trip: that stays. */
+    @Override
+    public CharSequence defaultTapName() {
+        return null;
+    }
+
     @Override
     protected void onDriveTap() {
         trip.reset();

@@ -61,6 +61,8 @@ import java.util.Set;
 
 import de.wischbgr.headstart.actions.ActionController;
 import de.wischbgr.headstart.actions.ActionIcons;
+import de.wischbgr.headstart.actions.WidgetAction;
+import de.wischbgr.headstart.widget.TapActionWidget;
 import de.wischbgr.headstart.model.AppEntry;
 import de.wischbgr.headstart.model.AppRepository;
 import de.wischbgr.headstart.model.DashboardItem;
@@ -467,6 +469,18 @@ public class LauncherActivity extends AppCompatActivity
                 if (bw == null) return placeholder(getString(R.string.widget_unavailable));
                 try {
                     View bv = bw.createView(this);
+                    if (WidgetAction.applies(item, bv)) {
+                        // No tap action of its own: the widget's Tap / Long press settings.
+                        long id = item.id;
+                        bv.setTag(R.id.widget_actions, Boolean.TRUE);
+                        if (bv instanceof TapActionWidget) {
+                            // Its own tap decides first (location permission), then runs this.
+                            ((TapActionWidget) bv).setTapAction(() -> runWidgetAction(id, WidgetAction.K_TAP, bv));
+                        } else {
+                            bv.setOnClickListener(x -> runWidgetAction(id, WidgetAction.K_TAP, x));
+                        }
+                        bv.setOnLongClickListener(x -> runWidgetAction(id, WidgetAction.K_LONG, x));
+                    }
                     WidgetStyler.apply(bv, item);
                     if (bv instanceof AppWindowView) ((AppWindowView) bv).setItemId(item.id);
                     return bv;
@@ -479,6 +493,25 @@ public class LauncherActivity extends AppCompatActivity
             default:
                 return placeholder("?");
         }
+    }
+
+    /** A widget's Tap or Long press action; false if it has none. */
+    private boolean runWidgetAction(long itemId, String key, View source) {
+        DashboardItem item = null;
+        for (DashboardItem it : store.getItems()) if (it.id == itemId) item = it;
+        WidgetAction a = item != null ? WidgetAction.of(item, key) : null;
+        if (a == null) return false;
+        if (WidgetAction.KIND_APP.equals(a.kind)) {
+            AppEntry e = repo.find(a.target);
+            if (e == null) {
+                // The app's launch activity changed (update): any of its drawer entries.
+                for (AppEntry x : repo.getApps()) if (x.packageName().equals(a.pkg)) e = x;
+            }
+            launch(e, source);
+        } else {
+            actions.launch(a, source);
+        }
+        return true;
     }
 
     private void bindDashboardIcon(AppIconView v, DashboardItem item) {
@@ -518,7 +551,7 @@ public class LauncherActivity extends AppCompatActivity
     public void onItemDeleteRequested(DashboardItem item) {
         if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
         store.remove(item);
-        if (item.type == DashboardItem.TYPE_ACTION) actions.onItemRemoved(item);
+        actions.onItemRemoved(item);
         syncDashboard();
     }
 
@@ -628,7 +661,7 @@ public class LauncherActivity extends AppCompatActivity
     private void showWidgetStyle(DashboardItem item) {
         View v = dashboard.viewFor(item.id);
         if (v == null) return;
-        openDialog = new WidgetStyleDialog(this, item, v, store::save).show();
+        openDialog = new WidgetStyleDialog(this, item, v, actions, store::save).show();
     }
 
     private void setEditMode(boolean on) {

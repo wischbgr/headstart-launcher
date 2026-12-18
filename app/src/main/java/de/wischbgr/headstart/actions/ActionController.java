@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 import de.wischbgr.headstart.R;
 import de.wischbgr.headstart.model.DashboardItem;
@@ -36,6 +38,7 @@ import de.wischbgr.headstart.ui.PickerDialog;
 /**
  * "Add action" flow (pick an app, then one of its actions), launching action tiles, and keeping
  * the launcher shortcuts we use pinned (so they survive the app dropping them from its list).
+ * The same picker chooses the Tap / Long press action of a widget ({@link #choose}).
  */
 public final class ActionController {
 
@@ -62,6 +65,14 @@ public final class ActionController {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Package whose "create shortcut" activity is currently open. */
     private String pendingCreatePkg;
+    /** Where a pick goes: null = a new action tile, else a widget's action (null for "None"). */
+    private Consumer<WidgetAction> chooser;
+    /** The chooser of the open "create shortcut" activity (null: it makes a tile). */
+    private Consumer<WidgetAction> creatorChooser;
+    /** Row payloads of the chooser: no action, and the app itself. */
+    private static final Object NONE = new Object();
+    /** Name of the chooser's first row: "None", or the widget's own tap (e.g. "GPS app"). */
+    private CharSequence noneName;
 
     public ActionController(Activity activity, DashboardStore store, Host host) {
         this.activity = activity;
@@ -101,7 +112,27 @@ public final class ActionController {
         return picker != null && picker.isShowing();
     }
 
+    /** Picks an action and adds it to the dashboard as a tile. */
     public void showPicker() {
+        chooser = null;
+        openPicker();
+    }
+
+    /**
+     * Picks a widget's Tap or Long press action: "None", an app, or one of its actions. {@code picked}
+     * gets the new action (null for none) and saves it; the shortcuts in use are pinned afterwards.
+     */
+    public void choose(WidgetAction current, CharSequence noneName, Consumer<WidgetAction> picked) {
+        this.noneName = noneName;
+        chooser = a -> {
+            picked.accept(a);
+            if (current != null && current.isShortcut()) updatePins(current.pkg);
+            if (a != null && a.isShortcut() && (current == null || !a.pkg.equals(current.pkg))) updatePins(a.pkg);
+        };
+        openPicker();
+    }
+
+    private void openPicker() {
         PickerDialog dialog = new PickerDialog(activity);
         picker = dialog;
         appRows = null;
@@ -126,6 +157,11 @@ public final class ActionController {
     private void showAppList() {
         pickerGeneration++;
         picker.showRows(appRows, appHint, appFilter, appPosition, row -> {
+            if (row.payload == NONE) {
+                picker.dismiss();
+                chooser.accept(null);
+                return;
+            }
             appFilter = picker.getFilterText();
             appPosition = picker.getFirstVisiblePosition();
             showActions((ActionCatalog.App) row.payload);
@@ -134,6 +170,10 @@ public final class ActionController {
 
     private List<PickerDialog.Row> appRows(List<ActionCatalog.App> apps) {
         List<PickerDialog.Row> rows = new ArrayList<>();
+        if (chooser != null) {
+            String none = noneName != null ? noneName.toString() : activity.getString(R.string.action_none);
+            rows.add(PickerDialog.Row.item(none, null, null, NONE));
+        }
         // Apps with a launcher icon first, then packages without one (system services, hidden screens).
         for (int pass = 0; pass < 2; pass++) {
             boolean launcher = pass == 0;
@@ -173,6 +213,13 @@ public final class ActionController {
             main.post(() -> {
                 if (gen != pickerGeneration || !dialog.isShowing()) return; // went back or closed
                 List<PickerDialog.Row> rows = new ArrayList<>();
+                ComponentName launch = chooser != null ? launchComponent(app.packageName) : null;
+                if (launch != null) {
+                    rows.add(PickerDialog.Row.header(activity.getString(R.string.section_app)));
+                    rows.add(PickerDialog.Row.item(activity.getString(R.string.action_open_app, app.label), null,
+                            () -> appIcon(app.packageName),
+                            new WidgetAction(WidgetAction.KIND_APP, app.packageName, launch.flattenToString(), app.label)));
+                }
                 int lastKind = -1;
                 for (ActionCatalog.Entry e : entries) {
                     if (e.kind != lastKind) {
@@ -187,13 +234,28 @@ public final class ActionController {
                 dialog.showRows(rows, activity.getString(R.string.filter_actions_of, app.label), "", 0,
                         row -> {
                             dialog.dismiss();
-                            onEntryPicked((ActionCatalog.Entry) row.payload);
+                            if (row.payload instanceof WidgetAction) chooser.accept((WidgetAction) row.payload);
+                            else onEntryPicked((ActionCatalog.Entry) row.payload);
                         }, this::showAppList);
             });
         });
     }
 
+    /** The app's launch activity as the drawer knows it, or null if it has none. */
+    private ComponentName launchComponent(String pkg) {
+        try {
+            List<LauncherActivityInfo> list = launcherApps.getActivityList(pkg, Process.myUserHandle());
+            return list == null || list.isEmpty() ? null : list.get(0).getComponentName();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private void onEntryPicked(ActionCatalog.Entry e) {
+        if (chooser != null) {
+            choseEntry(e);
+            return;
+        }
         switch (e.kind) {
             case ActionCatalog.Entry.KIND_SHORTCUT:
                 addShortcut(e.shortcut);
@@ -205,6 +267,32 @@ public final class ActionController {
                 addActivity(e.activity, e.label);
                 break;
         }
+    }
+
+    /** A widget's action: shortcuts and activities directly, "create shortcut" activities after their result. */
+    private void choseEntry(ActionCatalog.Entry e) {
+        switch (e.kind) {
+            case ActionCatalog.Entry.KIND_SHORTCUT:
+                chooser.accept(shortcutAction(e.shortcut));
+                break;
+            case ActionCatalog.Entry.KIND_CREATOR:
+                creatorChooser = chooser;
+                startCreator(e.activity);
+                break;
+            default: {
+                Intent intent = new Intent(Intent.ACTION_MAIN)
+                        .setComponent(new ComponentName(e.activity.packageName, e.activity.name));
+                chooser.accept(new WidgetAction(DashboardItem.ACTION_ACTIVITY, e.activity.packageName,
+                        intent.toUri(Intent.URI_INTENT_SCHEME), e.label));
+                break;
+            }
+        }
+    }
+
+    private static WidgetAction shortcutAction(ShortcutInfo si) {
+        CharSequence l = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
+        return new WidgetAction(DashboardItem.ACTION_SHORTCUT, si.getPackage(), si.getId(),
+                l == null ? si.getId() : l.toString());
     }
 
     // ------------------------------------------------------------------ adding
@@ -278,7 +366,13 @@ public final class ActionController {
         if (requestCode != REQ_CREATE_SHORTCUT) return false;
         String pkg = pendingCreatePkg;
         pendingCreatePkg = null;
+        Consumer<WidgetAction> forWidget = creatorChooser;
+        creatorChooser = null;
         if (resultCode != Activity.RESULT_OK || data == null) return true;
+        if (forWidget != null) {
+            creatorResult(data, pkg, forWidget);
+            return true;
+        }
 
         // Android 8+: apps answer with a pin request for a real launcher shortcut.
         LauncherApps.PinItemRequest req = launcherApps.getPinItemRequest(data);
@@ -311,6 +405,25 @@ public final class ActionController {
         }
         placeOrDiscard(item);
         return true;
+    }
+
+    /** A "create shortcut" result as a widget's action: the shortcut it pins, or its intent. */
+    @SuppressWarnings("deprecation")
+    private void creatorResult(Intent data, String pkg, Consumer<WidgetAction> forWidget) {
+        LauncherApps.PinItemRequest req = launcherApps.getPinItemRequest(data);
+        if (req != null) {
+            if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT && req.isValid()) {
+                ShortcutInfo si = req.getShortcutInfo();
+                if (si != null && req.accept()) forWidget.accept(shortcutAction(si));
+            }
+            return;
+        }
+        Intent target = data.getParcelableExtra(Intent.EXTRA_SHORTCUT_INTENT);
+        if (target == null) return;
+        if (pkg == null) pkg = target.getComponent() != null ? target.getComponent().getPackageName() : target.getPackage();
+        String name = data.getStringExtra(Intent.EXTRA_SHORTCUT_NAME);
+        forWidget.accept(new WidgetAction(DashboardItem.ACTION_INTENT, pkg != null ? pkg : "",
+                target.toUri(Intent.URI_INTENT_SCHEME), name != null ? name : "?"));
     }
 
     private Drawable loadIconResource(Intent.ShortcutIconResource res) {
@@ -376,41 +489,59 @@ public final class ActionController {
     // ------------------------------------------------------------------ launching & housekeeping
 
     public void launch(DashboardItem item, View source) {
+        launch(item.actionKind, item.actionPackage, item.shortcutId, item.intentUri, item.title, source);
+    }
+
+    /** A widget's action (not {@link WidgetAction#KIND_APP}: apps start like the drawer's). */
+    public void launch(WidgetAction a, View source) {
+        launch(a.kind, a.pkg, a.isShortcut() ? a.target : null, a.isShortcut() ? null : a.target, a.label, source);
+    }
+
+    private void launch(String kind, String pkg, String shortcutId, String intentUri, String title, View source) {
         Rect bounds = new Rect();
         source.getGlobalVisibleRect(bounds);
         Bundle opts = ActivityOptions.makeClipRevealAnimation(source, 0, 0,
                 source.getWidth(), source.getHeight()).toBundle();
         try {
-            if (DashboardItem.ACTION_SHORTCUT.equals(item.actionKind)) {
-                launcherApps.startShortcut(item.actionPackage, item.shortcutId, bounds, opts,
-                        Process.myUserHandle());
+            if (DashboardItem.ACTION_SHORTCUT.equals(kind)) {
+                launcherApps.startShortcut(pkg, shortcutId, bounds, opts, Process.myUserHandle());
             } else {
-                Intent intent = Intent.parseUri(item.intentUri, Intent.URI_INTENT_SCHEME);
+                Intent intent = Intent.parseUri(intentUri, Intent.URI_INTENT_SCHEME);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 intent.setSourceBounds(bounds);
                 activity.startActivity(intent, opts);
             }
         } catch (ActivityNotFoundException | SecurityException | IllegalStateException
                  | URISyntaxException | NullPointerException e) {
-            Log.w(TAG, "Action failed: " + item.title, e);
+            Log.w(TAG, "Action failed: " + title, e);
             Toast.makeText(activity, R.string.action_failed, Toast.LENGTH_SHORT).show();
         }
     }
 
-    /** Call after an action item was removed. */
+    /** Call after an item was removed: its icons go, and the shortcuts it used are unpinned. */
     public void onItemRemoved(DashboardItem item) {
-        ActionIcons.delete(activity, item.id);
-        if (DashboardItem.ACTION_SHORTCUT.equals(item.actionKind)) updatePins(item.actionPackage);
+        if (item.type == DashboardItem.TYPE_ACTION) {
+            ActionIcons.delete(activity, item.id);
+            if (DashboardItem.ACTION_SHORTCUT.equals(item.actionKind)) updatePins(item.actionPackage);
+        }
+        for (String key : new String[]{WidgetAction.K_TAP, WidgetAction.K_LONG}) {
+            WidgetAction a = WidgetAction.of(item, key);
+            if (a != null && a.isShortcut()) updatePins(a.pkg);
+        }
     }
 
-    /** Pins exactly the shortcuts of this package that are on the dashboard. */
-    private void updatePins(String pkg) {
+    /** Pins exactly the shortcuts of this package that the dashboard uses (tiles and widget actions). */
+    public void updatePins(String pkg) {
         if (pkg == null) return;
         List<String> ids = new ArrayList<>();
         for (DashboardItem it : store.getItems()) {
             if (it.type == DashboardItem.TYPE_ACTION && DashboardItem.ACTION_SHORTCUT.equals(it.actionKind)
                     && pkg.equals(it.actionPackage) && it.shortcutId != null) {
                 ids.add(it.shortcutId);
+            }
+            for (String key : new String[]{WidgetAction.K_TAP, WidgetAction.K_LONG}) {
+                WidgetAction a = WidgetAction.of(it, key);
+                if (a != null && a.isShortcut() && pkg.equals(a.pkg) && !ids.contains(a.target)) ids.add(a.target);
             }
         }
         try {

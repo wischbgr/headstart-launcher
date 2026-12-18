@@ -369,6 +369,23 @@ public class ClockWidgetView extends LinearLayout implements StyleableWidget, Co
   the move, so with playback reported once a second the card rests about 3/4 of the time (an earlier linear glide
   over the whole interval redrew it on every frame while music played).
 
+#### Tap and Long press
+
+Headstart's own widgets that don't react to a tap get two more rows in the widget menu, **Tap** and **Long
+press** (today: the Clock). Each opens the "Add action" picker: "None", an app ("Open …" at the top of the app's
+actions; it starts like a drawer icon) or one of its shortcuts / activities / "create shortcut" results. The
+pick is saved as a JSON string under the widget setting keys `tap_action` / `long_action`
+(`actions.WidgetAction`: kind, package, target, label), so backups carry it. Shortcuts used there are pinned
+like those of action tiles (`ActionController.updatePins` counts both) and unpinned when the widget, its action
+or the menu's Reset drops them. Only a widget with an action takes touches; else they reach the dashboard behind
+it as before (live wallpaper). The listeners are set when the view is created (`R.id.widget_actions` tag);
+`WidgetStyler` switches clickable / long-clickable and the corner-shaped ripple with the settings.
+
+Widgets whose tap may be replaced implement `widget.TapActionWidget`: GPS, Speed, Altitude and Compass open a
+GPS app by default (the Tap row and the picker's first row say "GPS app"). Their own tap still decides first:
+without the location permission a tap asks for it, as before; then the user's action runs, else the GPS app.
+Trip keeps its tap (reset) and gets no rows; plugin widgets and the App window get none.
+
 The settings of Headstart's widgets (defaults first):
 
 | Widget | Settings |

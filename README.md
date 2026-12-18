@@ -35,7 +35,8 @@ after a long stop.
 
 <img src="docs/images/driving.gif" alt="Speed and heading gliding between GPS fixes" width="296">
 
-There is also a **Mobile data** signal card, a **GPS** status card and a big **Clock**.
+There is also a **Mobile data** signal card, a **GPS** status card and a big **Clock**. A tap or long press on
+the Clock (and a tap on the GPS widgets) can start any app or app shortcut you choose in its settings.
 
 ### 🗺️ Any app inside a card
 The **App window** card runs another app right on the dashboard, fully usable by touch: a live navigation map

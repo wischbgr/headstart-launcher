@@ -29,7 +29,7 @@ import de.wischbgr.headstart.plugin.WidgetSettings;
  * Speed and heading have their own widgets. Setting: which of the two is the big line. Needs the
  * location permission: without it the card asks for it on tap.
  */
-public class GpsWidgetView extends WidgetCardView implements ConfigurableWidget {
+public class GpsWidgetView extends WidgetCardView implements ConfigurableWidget, TapActionWidget {
 
     private static final String K_BIG = "big";
     private static final String BIG_ACCURACY = "accuracy", BIG_SATS = "sats";
@@ -126,6 +126,18 @@ public class GpsWidgetView extends WidgetCardView implements ConfigurableWidget 
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    private java.util.function.BooleanSupplier tapAction;
+
+    @Override
+    public CharSequence defaultTapName() {
+        return getContext().getText(R.string.action_gps_app);
+    }
+
+    @Override
+    public void setTapAction(java.util.function.BooleanSupplier action) {
+        tapAction = action;
+    }
+
     @Override
     protected void openApp() {
         if (!permitted()) {
@@ -133,7 +145,7 @@ public class GpsWidgetView extends WidgetCardView implements ConfigurableWidget 
             if (a != null) a.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOCATION);
             return;
         }
-        DriveWidgetView.openGpsApp(getContext());
+        if (tapAction == null || !tapAction.getAsBoolean()) DriveWidgetView.openGpsApp(getContext());
     }
 
     private Activity activity() {

@@ -1,6 +1,8 @@
 package de.wischbgr.headstart.ui;
 
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.RippleDrawable;
 import android.util.Log;
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
@@ -10,6 +12,8 @@ import android.view.ViewOutlineProvider;
 import java.util.Collections;
 import java.util.List;
 
+import de.wischbgr.headstart.R;
+import de.wischbgr.headstart.actions.WidgetAction;
 import de.wischbgr.headstart.model.DashboardItem;
 import de.wischbgr.headstart.plugin.ConfigurableWidget;
 import de.wischbgr.headstart.plugin.StyleableWidget;
@@ -30,6 +34,7 @@ public final class WidgetStyler {
     public static void apply(View v, DashboardItem item) {
         if (v == null) return;
         applySettings(v, item);
+        if (hasActions(v)) applyActions(v, item);
         WidgetStyle st = item.style();
         if (v instanceof StyleableWidget) {
             ((StyleableWidget) v).setWidgetStyle(st);
@@ -58,6 +63,34 @@ public final class WidgetStyler {
             v.setClipToOutline(false);
             v.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
         }
+    }
+
+    /** Whether the view gets the Tap / Long press settings (see WidgetAction). */
+    public static boolean hasActions(View v) {
+        return Boolean.TRUE.equals(v.getTag(R.id.widget_actions));
+    }
+
+    /**
+     * Only a widget with an action takes touches (else they reach the dashboard behind it, e.g. the
+     * live wallpaper) and shows the touch ripple, in its corners.
+     */
+    private static void applyActions(View v, DashboardItem item) {
+        boolean longPress = WidgetAction.of(item, WidgetAction.K_LONG) != null;
+        if (WidgetAction.defaultTapName(v) != null) {
+            v.setLongClickable(longPress); // its own tap and ripple stay
+            return;
+        }
+        boolean tap = WidgetAction.of(item, WidgetAction.K_TAP) != null;
+        v.setClickable(tap);
+        v.setLongClickable(longPress);
+        if (!tap && !longPress) {
+            v.setForeground(null);
+            return;
+        }
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(item.style().cornerPx(defaultCornerDp(v), v.getResources().getDisplayMetrics().density));
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, mask));
     }
 
     /** The widget's own settings (none for views that have none, or if the widget fails). */

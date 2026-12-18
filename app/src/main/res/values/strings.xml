@@ -10,6 +10,12 @@
     <string name="filter_actions_of">Filter actions of %s</string>
     <string name="shortcuts_need_home">app shortcuts need Headstart as home app</string>
     <string name="loading_actions">Loading actions…</string>
+    <string name="section_app">App</string>
+    <string name="action_open_app">Open %1$s</string>
+    <string name="action_none">None</string>
+    <string name="action_gps_app">GPS app</string>
+    <string name="widget_tap">Tap</string>
+    <string name="widget_long_press">Long press</string>
     <string name="section_apps">Apps</string>
     <string name="section_other_packages">Packages without launcher icon</string>
     <string name="section_shortcuts">App shortcuts</string>
