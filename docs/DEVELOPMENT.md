@@ -175,7 +175,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 
 - **Driving widgets** (built in, Android location, no head unit service needed): **Speed** (km/h in a
   240° arc gauge, 0–200), **Altitude** (metres above sea level from the NMEA GGA sentence, else the GPS
-  ellipsoid height; ± vertical accuracy below), **Heading** (compass rose that turns so the marker on top shows
+  ellipsoid height; ± vertical accuracy below), **Compass** (rose that turns so the marker on top shows
   the direction of travel; wide widgets add "NE" + degrees next to it; needs ≥ 3 km/h, standing keeps the last
   heading) and **Trip** (distance and start time). Values glide instead of jumping: each new fix starts a linear
   animation from the value on screen, lasting 1.15 × the measured time between fixes, so the motion never stops
@@ -188,8 +188,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - Every widget with a header (these four, GPS, the ZiQi cards) can hide it: edit mode → label button →
     Title: Shown / Hidden (saved per widget as `hideHeader`; the body then uses the space). Tyre pressure still
     shows a warning in its header.
-  - Tap on Speed, Altitude or Heading opens the GPS app like the GPS card; any of them asks for the location
-    permission first if missing.
+  - Tap on Speed, Altitude or Compass does nothing by default (their Tap / Long press settings can add an
+    action); the GPS card opens the GPS app. Any of them asks for the location permission first if missing.
 
 - **Media** (built in, kind `media`, every device): the media session card on its own, for Spotify, YouTube
   Music, podcasts… without a ZiQi unit. The card is `plugin.MediaSessionCardView` (sessions, covers from the
@@ -414,7 +414,7 @@ The settings of Headstart's widgets (defaults first):
 | Speed | Gauge end: 200 / 120 / 160 / 260 (tick every 20) · Gauge shown · Unit: km/h / mph |
 | GPS | Big line: Accuracy / Satellites |
 | Altitude | Accuracy line · Unit: m / ft |
-| Heading | Text: Both / Direction / Degrees · Rose: Turns / North up (marker moves round) |
+| Compass | Text: Both / Direction / Degrees · Rose: Turns / North up (marker moves round) |
 | Trip | Auto reset: 2 h / off / 1 h / 8 h without moving (one counter: the last Trip widget set wins) · Start time · Unit: km / mi |
 | Mobile data | Signal: dBm / Percent (of -140..-44 dBm RSRP, else -113..-51) / Hidden · Operator |
 | Music, Bluetooth music | Animation: Flip / Turn / Tumble / Zoom / Slide / Door / None · Cover · Progress |

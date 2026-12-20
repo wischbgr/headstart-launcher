@@ -32,7 +32,7 @@ Bluetooth music and the media apps, and switches to whatever starts playing.
 <br clear="right">
 
 ### 🚗 Driving widgets that glide
-**Speed**, **Altitude**, **Heading** and **Trip** from the GPS. The values glide smoothly between fixes
+**Speed**, **Altitude**, **Compass** and **Trip** from the GPS. The values glide smoothly between fixes
 instead of jumping once a second. The trip counter ignores GPS jitter while parked and restarts by itself
 after a long stop.
 
