@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="plugin_name">ZiQi widgets for Headstart</string>
-    <string name="plugin_info">Head unit widgets for the Headstart launcher: Radio, Music, Bluetooth music, Bluetooth phone, Tyre pressure, and media apps such as Spotify in the Audio stack.\n\nAdd them in Headstart: edit mode → Add widget.</string>
+    <string name="plugin_info">Head unit widgets for the Headstart launcher: Radio, Music, Bluetooth music, Bluetooth, Tyre pressure, and media apps such as Spotify in the Audio stack.\n\nAdd them in Headstart: edit mode → Add widget.</string>
     <string name="builtin_radio">Radio</string>
     <string name="builtin_music">Music</string>
     <string name="builtin_bt_music">Bluetooth music</string>
-    <string name="builtin_bt_phone">Bluetooth phone</string>
+    <string name="builtin_bt_phone">Bluetooth</string>
     <string name="builtin_audio">Audio (Radio · Music · BT · Apps)</string>
     <string name="builtin_tpms">Tyre pressure</string>
     <string name="car_prev">Previous</string>

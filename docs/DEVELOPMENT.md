@@ -75,7 +75,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   Debug builds have `.debug.PinTestActivity` (`am start -n de.wischbgr.headstart/.debug.PinTestActivity --es what
   shortcut|widget`).
 - **Head unit widgets**, replacing the stock ZQ launcher's cards. GPS is built in; the ZiQi cards (Radio, Music,
-  BT music, BT phone, Tyre pressure) come from the separate **ZiQi plugin APK** (`ziqi/`, see *Widget plugins*),
+  BT music, Bluetooth, Tyre pressure) come from the separate **ZiQi plugin APK** (`ziqi/`, see *Widget plugins*),
   installed on demand and offered only where the ZiQi carService exists. Each card is a rounded panel in the drawer panel style
   and lays itself out from its size: controls below the text, or to the right on wide, low cards; header,
   subtitle and progress bar are dropped when there is no room, and long titles shrink (to 60 %) before they are cut.
@@ -128,7 +128,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
     image provider). Controls go to the player by the `android.car.action.MEDIA_CMD` broadcast.
   - **Bluetooth music**: AVRCP title/artist, phone name, cover (the BT service saves the phone's AVRCP cover
     to a file and reports its path in `state.bt.album_art`); A2DP prev / play-pause / next.
-  - **Bluetooth phone**: connected phone, call state.
+  - **Bluetooth**: connected phone, call state.
   - **GPS**: fix accuracy (±m) and satellites used/in view (Android location); speed and heading are separate
     widgets. Tap opens GPS Test
     (`com.chartcross.gpstest`), else the head unit's GPS app; it asks for the location permission first if missing.
@@ -223,7 +223,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
 | Drawer grid | Auto from screen size, can be overridden |
 | Storage | `files/dashboard.json` (atomic) + SharedPreferences `headstart.xml` |
 | App actions | Long-press in the **drawer only** (dashboard long-press does nothing) |
-| Head unit widgets | Radio, Music, BT music, BT phone, GPS, TPMS; data from carService like the stock launcher; Headstart style |
+| Head unit widgets | Radio, Music, BT music, Bluetooth, GPS, TPMS; data from carService like the stock launcher; Headstart style |
 | ZiQi widgets | Separate plugin APK (code loaded into Headstart, same signing key); GPS stays built in |
 | Widget look | All widgets: colour, transparency, corners, text colour (own widgets); via the label button, live preview |
 
@@ -401,7 +401,7 @@ The settings of Headstart's widgets (defaults first):
 | Mobile data | Signal: dBm / Percent (of -140..-44 dBm RSRP, else -113..-51) / Hidden · Operator |
 | Music, Bluetooth music | Animation: Flip / Turn / Tumble / Zoom / Slide / Door / None · Cover · Progress |
 | Radio | Tuner bar |
-| Bluetooth phone | No phone: Full / Short (header only: "Bluetooth phone · No phone") |
+| Bluetooth | No phone: Full / Short (header only: "Bluetooth · No phone") |
 | Audio | Cards in the stack (Radio, Music, Bluetooth music, Media apps; never none) · Follow source (off: only the first report places it) · the media settings above · App (Media apps card): Any / one installed media app (MediaBrowserService) · Tuner bar |
 | Tyre pressure | Pressure: As sent / bar / psi / kPa · Temperature shown · Temp. unit: °C / °F · Low / High warning in bar (off by default; red value and header) |
 

@@ -11,8 +11,8 @@ import de.wischbgr.headstart.plugin.WidgetSettings;
 import de.wischbgr.headstart.ziqi.R;
 
 /**
- * Bluetooth phone: connected device and call state. Tap opens the phone app. Setting: without a
- * phone, the full text or just the header ("Bluetooth phone · No phone").
+ * Bluetooth: connected phone and call state. Tap opens the phone app. Setting: without a
+ * phone, the full text or just the header ("Bluetooth · No phone").
  */
 public class BtPhoneWidgetView extends CarServiceCard implements ConfigurableWidget {
 
@@ -57,7 +57,7 @@ public class BtPhoneWidgetView extends CarServiceCard implements ConfigurableWid
         Context c = getContext();
         boolean connected = hfp >= CarKeys.HFP_CONNECTED;
         if (!connected && hfp != CarKeys.HFP_CONNECTING && shortWhenNone) {
-            // Just the header, "Bluetooth phone · No phone" (an empty title takes no room).
+            // Just the header, "Bluetooth · No phone" (an empty title takes no room).
             setCaption(c.getString(R.string.builtin_bt_phone) + " · " + c.getString(R.string.bt_no_phone));
             setTitle(null);
             setSubtitle(null);

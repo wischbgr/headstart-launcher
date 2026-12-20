@@ -1061,7 +1061,7 @@ public class WidgetCardView extends ViewGroup implements StyleableWidget {
         titlePx = fitTitle(titlePx, tw, textH - others);
         setPx(title, titlePx);
         if (title.getMaxLines() != titleLines) title.setMaxLines(titleLines);
-        // An empty title takes no room (e.g. Bluetooth phone without a phone: header and a small line).
+        // An empty title takes no room (e.g. Bluetooth without a phone: header and a small line).
         title.measure(exactly(tw), title.length() == 0 ? exactly(0)
                 : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
 
