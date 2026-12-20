@@ -84,6 +84,8 @@ public class DashboardView extends ViewGroup {
     // Edit mode state
     private boolean editMode;
     private long selectedId = NONE;
+    /** In edit mode: an item whose own contents are being edited (a stack); it gets the touches. */
+    private long openId = NONE;
     private int mode = MODE_NONE;
     private int resizeEdges;
     private DashboardItem touchItem;
@@ -250,6 +252,17 @@ public class DashboardView extends ViewGroup {
         return editMode;
     }
 
+    /**
+     * In edit mode: opens an item for editing its contents (a stack's pages), or closes it again
+     * (-1). While one is open, nothing is selected and touches go to the item views, not to us.
+     */
+    public void setOpenItem(long id) {
+        openId = id;
+        select(NONE);
+        resetGesture();
+        invalidate();
+    }
+
     public void setEditMode(boolean on) {
         if (editMode == on) return;
         editMode = on;
@@ -360,6 +373,8 @@ public class DashboardView extends ViewGroup {
 
         DashboardItem selected = null;
         for (DashboardItem it : items) {
+            // An open item (a stack being edited) covers what lies behind it: no outlines on it.
+            if (openId != NONE) break;
             if (it.id == selectedId) {
                 selected = it;
                 continue;
@@ -413,7 +428,7 @@ public class DashboardView extends ViewGroup {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
-        return editMode;
+        return editMode && openId == NONE;
     }
 
     /** Outside edit mode only taps on empty space reach us; they are reported, e.g. for the wallpaper. */
@@ -438,6 +453,7 @@ public class DashboardView extends ViewGroup {
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         if (!editMode) return listener != null && emptyTouch(ev);
+        if (openId != NONE) return false;
         float x = ev.getX();
         float y = ev.getY();
         switch (ev.getActionMasked()) {

@@ -78,7 +78,7 @@ public final class WidgetAction {
      */
     public static boolean applies(DashboardItem item, android.view.View view) {
         if (item.type != DashboardItem.TYPE_BUILTIN || !BuiltinWidgets.isBuiltIn(item.builtin)
-                || BuiltinWidgets.APP_WINDOW.equals(item.builtin)) {
+                || BuiltinWidgets.APP_WINDOW.equals(item.builtin) || item.isStack()) {
             return false;
         }
         if (view instanceof TapActionWidget) return ((TapActionWidget) view).defaultTapName() != null;

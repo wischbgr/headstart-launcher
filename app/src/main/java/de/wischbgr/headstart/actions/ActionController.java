@@ -315,9 +315,9 @@ public final class ActionController {
         if (req.getRequestType() != LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT || !req.isValid()) return false;
         ShortcutInfo si = req.getShortcutInfo();
         if (si == null || !req.accept()) return false;
-        int before = store.getItems().size();
+        int before = store.allItems().size();
         addShortcut(si);
-        return store.getItems().size() > before;
+        return store.allItems().size() > before;
     }
 
     private void placeOrDiscard(DashboardItem item) {
@@ -534,7 +534,7 @@ public final class ActionController {
     public void updatePins(String pkg) {
         if (pkg == null) return;
         List<String> ids = new ArrayList<>();
-        for (DashboardItem it : store.getItems()) {
+        for (DashboardItem it : store.allItems()) {
             if (it.type == DashboardItem.TYPE_ACTION && DashboardItem.ACTION_SHORTCUT.equals(it.actionKind)
                     && pkg.equals(it.actionPackage) && it.shortcutId != null) {
                 ids.add(it.shortcutId);

@@ -2,11 +2,14 @@ package de.wischbgr.headstart.model;
 
 import android.content.ComponentName;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import de.wischbgr.headstart.plugin.WidgetStyle;
@@ -24,6 +27,9 @@ public final class DashboardItem {
     public static final String ACTION_SHORTCUT = "shortcut";
     public static final String ACTION_ACTIVITY = "activity";
     public static final String ACTION_INTENT = "intent";
+
+    /** TYPE_BUILTIN kind of a stack: vertical pages, each a small grid of items of its own. */
+    public static final String BUILTIN_STACK = "stack";
 
     /** Label visibility of an app shortcut: follow the global setting, or force show / hide. */
     public static final int LABEL_DEFAULT = 0;
@@ -73,6 +79,13 @@ public final class DashboardItem {
      * String or Integer. Only the ones the user changed; the rest are at the widget's default.
      */
     public final Map<String, Object> settings = new LinkedHashMap<>();
+    /**
+     * Stacks only: the pages, each a list of items placed on a grid of the stack's own size (w × h
+     * cells, positions relative to the page). Never empty. Null for every other item.
+     */
+    public List<List<DashboardItem>> pages;
+    /** Stacks only: the page shown. */
+    public int page;
 
     public DashboardItem(long id, int type, int x, int y, int w, int h,
                          String component, int widgetId, String builtin) {
@@ -85,6 +98,14 @@ public final class DashboardItem {
         this.component = component;
         this.widgetId = widgetId;
         this.builtin = builtin;
+        if (isStack()) {
+            pages = new ArrayList<>();
+            pages.add(new ArrayList<>());
+        }
+    }
+
+    public boolean isStack() {
+        return type == TYPE_BUILTIN && BUILTIN_STACK.equals(builtin);
     }
 
     /** Whether this app shortcut shows its label, given the global "show labels" setting. */
@@ -148,6 +169,16 @@ public final class DashboardItem {
         if (shortcutId != null) o.put("shortcutId", shortcutId);
         if (intentUri != null) o.put("intentUri", intentUri);
         if (title != null) o.put("title", title);
+        if (pages != null) {
+            JSONArray pa = new JSONArray();
+            for (List<DashboardItem> p : pages) {
+                JSONArray ia = new JSONArray();
+                for (DashboardItem it : p) ia.put(it.toJson());
+                pa.put(ia);
+            }
+            o.put("pages", pa);
+            if (page != 0) o.put("page", page);
+        }
         return o;
     }
 
@@ -182,6 +213,22 @@ public final class DashboardItem {
         item.shortcutId = o.has("shortcutId") ? o.optString("shortcutId") : null;
         item.intentUri = o.has("intentUri") ? o.optString("intentUri") : null;
         item.title = o.has("title") ? o.optString("title") : null;
+        JSONArray pa = o.optJSONArray("pages");
+        if (item.isStack() && pa != null && pa.length() > 0) {
+            item.pages.clear();
+            for (int i = 0; i < pa.length(); i++) {
+                List<DashboardItem> p = new ArrayList<>();
+                JSONArray ia = pa.optJSONArray(i);
+                for (int k = 0; ia != null && k < ia.length(); k++) {
+                    JSONObject io = ia.optJSONObject(k);
+                    if (io == null) continue;
+                    DashboardItem child = fromJson(io);
+                    if (!child.isStack()) p.add(child); // no stacks in stacks
+                }
+                item.pages.add(p);
+            }
+            item.page = Math.max(0, Math.min(item.pages.size() - 1, o.optInt("page", 0)));
+        }
         return item;
     }
 }

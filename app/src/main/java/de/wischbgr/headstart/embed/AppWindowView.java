@@ -339,9 +339,12 @@ public class AppWindowView extends FrameLayout implements ConfigurableWidget, St
         if (window != null) Hidden.updateTapExcludeRegion(window, regionId, null);
     }
 
+    /** In edit mode: the dashboard's, or that of the stack page it is on (touches stay with Headstart). */
     private boolean inEditMode() {
-        ViewParent p = getParent();
-        return p instanceof DashboardView && ((DashboardView) p).isEditMode();
+        for (ViewParent p = getParent(); p != null; p = p.getParent()) {
+            if (p instanceof DashboardView && ((DashboardView) p).isEditMode()) return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ state

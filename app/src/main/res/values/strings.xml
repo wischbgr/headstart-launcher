@@ -178,6 +178,19 @@
     <string name="trip_reset_done">New trip started</string>
     <string name="builtin_mobile">Mobile data</string>
     <string name="builtin_app_window">App window</string>
+    <string name="builtin_stack">Stack</string>
+    <string name="stack_dots">Page dots</string>
+    <string name="edit_stack">Edit the stack\'s pages</string>
+    <string name="page_prev">Previous page</string>
+    <string name="page_next">Next page</string>
+    <string name="page_add">Add page</string>
+    <string name="page_delete">Delete page</string>
+    <string name="page_delete_title">Delete this page?</string>
+    <plurals name="page_delete_items">
+        <item quantity="one">The item on it is deleted too.</item>
+        <item quantity="other">The %d items on it are deleted too.</item>
+    </plurals>
+    <string name="stack_page">Page %1$d of %2$d</string>
     <string name="app_window_app">App</string>
     <string name="app_window_dpi">DPI</string>
     <string name="app_window_pick">Pick an app in this card\'s settings\n(edit mode → label button)</string>

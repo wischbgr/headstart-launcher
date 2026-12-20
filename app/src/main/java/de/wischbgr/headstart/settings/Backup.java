@@ -20,9 +20,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -230,21 +232,30 @@ public final class Backup {
     private static void fixWidgetIds(Context c, DashboardStore store, JSONObject dashboard) throws JSONException {
         AppWidgetManager wm = AppWidgetManager.getInstance(c);
         Set<Integer> kept = new HashSet<>();
-        JSONArray items = dashboard.optJSONArray("items");
-        if (items != null) {
-            for (int i = 0; i < items.length(); i++) {
-                JSONObject it = items.getJSONObject(i);
-                if (!it.has("widgetId")) continue;
-                int id = it.getInt("widgetId");
-                AppWidgetProviderInfo info = wm.getAppWidgetInfo(id);
-                ComponentName want = ComponentName.unflattenFromString(it.optString("component", ""));
-                if (info != null && info.provider.equals(want) && kept.add(id)) continue;
-                it.remove("widgetId");
-            }
+        List<JSONObject> items = new ArrayList<>();
+        collectItems(dashboard.optJSONArray("items"), items);
+        for (JSONObject it : items) {
+            if (!it.has("widgetId")) continue;
+            int id = it.getInt("widgetId");
+            AppWidgetProviderInfo info = wm.getAppWidgetInfo(id);
+            ComponentName want = ComponentName.unflattenFromString(it.optString("component", ""));
+            if (info != null && info.provider.equals(want) && kept.add(id)) continue;
+            it.remove("widgetId");
         }
         AppWidgetHost host = new AppWidgetHost(c.getApplicationContext(), LauncherActivity.WIDGET_HOST_ID);
-        for (de.wischbgr.headstart.model.DashboardItem item : store.getItems()) {
+        for (de.wischbgr.headstart.model.DashboardItem item : store.allItems()) {
             if (item.widgetId != -1 && !kept.contains(item.widgetId)) host.deleteAppWidgetId(item.widgetId);
+        }
+    }
+
+    /** The items of a layout, and those on the pages of its stacks. */
+    private static void collectItems(JSONArray items, List<JSONObject> out) throws JSONException {
+        if (items == null) return;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            out.add(it);
+            JSONArray pages = it.optJSONArray("pages");
+            for (int p = 0; pages != null && p < pages.length(); p++) collectItems(pages.optJSONArray(p), out);
         }
     }
 

@@ -68,6 +68,24 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   widget, no dimming) and are saved per item (`bgColor`, `bgAlpha`, `cornerDp`, `textColor`). Headstart's
   widgets draw it themselves (`StyleableWidget`); other apps' widgets get a panel behind them and are clipped
   to its corners once a corner radius is set.
+- **Stack** (built-in widget, kind `stack`, `ui/StackWidgetView`): vertical pages, swiped up/down like the Audio
+  stack (wrapping around, dots on the right; a *Page dots* setting hides them). Every page is a `DashboardView` of
+  the stack's own size in cells (same cell size as the dashboard, so items look the same), holding apps, actions,
+  AppWidgets and built-in widgets placed freely. Only the page shown is visible; the others are INVISIBLE.
+  - Saved in the stack's item as `"pages": [[items…], …]` (positions relative to the page) and `"page"` (the
+    page shown). Ids are unique across the whole layout (`DashboardStore.allItems()`, `find(id)`); everything that
+    walks all items (shortcut pins, uninstalls, App windows, backup widget ids) includes the pages.
+  - Editing: in edit mode, select the stack and tap the stack button (*Edit the stack's pages*). The rest of the
+    dashboard is dimmed (`StackEditScrim`; a tap on it ends the editing), the stack gets a dark backdrop and the
+    page shown is edited in place with the usual handles. Add app / action / widget put new items on that page;
+    the label, front/back and overlap buttons work on it too. Extra buttons: previous / next page, add page (after
+    the one shown), delete page (asks if anything is on it; a stack keeps one page). Done or Back go back to
+    editing the dashboard. The dashboard stays in edit mode meanwhile (`DashboardView.setOpenItem`), so App windows
+    keep their touches off.
+  - No stacks in stacks, and no Audio stack in a stack (two vertical pagers in one another): the widget picker
+    leaves them out there. Pin requests from apps end the stack editing and go on the dashboard.
+  - Resizing a stack moves what no longer fits on its pages in, and shrinks it where it is larger than the stack
+    (`DashboardStore.fitStack`). Deleting a stack deletes what is on it (widget ids, action icons, pins).
 - **Add to home screen from apps** (Android 8+, only while Headstart is the default home app): apps that pin a
   shortcut (e.g. Chrome "Add to Home screen", Maps routes) or a widget (`requestPinAppWidget`) get it placed at the
   first free spot; the launcher switches to edit mode with the new tile selected so it can be moved right away.
@@ -286,8 +304,8 @@ de.wischbgr.headstart
 ├── HeadstartApp, Prefs, LauncherActivity
 ├── actions/   ActionCatalog (discovery), ActionController (picker, launch, pins), ActionIcons
 ├── model/     AppRepository (LauncherApps, icon cache), AppEntry, DashboardStore (JSON), DashboardItem
-├── ui/        DashboardView (grid + edit mode), AppsPageView, AppIconView, PagesAdapter,
-│              PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
+├── ui/        DashboardView (grid + edit mode), StackWidgetView (Stack), StackEditScrim, AppsPageView,
+│              AppIconView, PagesAdapter, PageIndicator, FpsMeter, CenterCropDrawable, AppPickerAdapter
 ├── embed/     AppWindowView (App window card), AppWindows (screens, tasks), Helper (root helper, system user),
 │              HelperClient, EmbedProvider, RootShell, TaskList, Hidden; aidl/…/IEmbedHelper.aidl
 ├── widget/    BuiltinWidget (interface), BuiltinWidgets (registry), ClockWidgetView, WidgetPickerAdapter

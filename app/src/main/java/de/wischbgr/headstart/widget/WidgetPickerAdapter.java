@@ -40,11 +40,17 @@ public final class WidgetPickerAdapter extends BaseAdapter {
     private final int density;
 
     public WidgetPickerAdapter(Context context, List<AppWidgetProviderInfo> providers) {
+        this(context, providers, kind -> true);
+    }
+
+    /** @param offer which of Headstart's own and the plugins' widgets (by kind) are offered */
+    public WidgetPickerAdapter(Context context, List<AppWidgetProviderInfo> providers,
+                               java.util.function.Predicate<String> offer) {
         this.context = context;
         this.density = context.getResources().getDisplayMetrics().densityDpi;
         float d = context.getResources().getDisplayMetrics().density;
         for (BuiltinWidget w : BuiltinWidgets.all(context)) {
-            if (!w.isAvailable(context)) continue;
+            if (!w.isAvailable(context) || !offer.test(w.kind())) continue;
             entries.add(new Entry(w, null, w.label(context).toString(), w.source(context).toString()));
         }
         PackageManager pm = context.getPackageManager();

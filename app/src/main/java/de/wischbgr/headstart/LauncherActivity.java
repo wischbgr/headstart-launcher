@@ -80,6 +80,8 @@ import de.wischbgr.headstart.ui.DashboardView;
 import de.wischbgr.headstart.ui.FpsMeter;
 import de.wischbgr.headstart.ui.PageIndicator;
 import de.wischbgr.headstart.ui.PagesAdapter;
+import de.wischbgr.headstart.ui.StackEditScrim;
+import de.wischbgr.headstart.ui.StackWidgetView;
 import de.wischbgr.headstart.widget.SafeWidgetHost;
 import de.wischbgr.headstart.widget.SafeWidgetView;
 import de.wischbgr.headstart.widget.WidgetContext;
@@ -127,6 +129,11 @@ public class LauncherActivity extends AppCompatActivity
     private TextView emptyHint;
     private ImageButton btnEdit, btnSettings, btnAddApp, btnAddAction, btnAddWidget, btnItemOptions, btnDone;
     private ImageButton btnOverlap, btnToFront, btnToBack;
+    private ImageButton btnEditStack, btnPagePrev, btnPageNext, btnPageAdd, btnPageDelete;
+    private StackEditScrim stackScrim;
+    /** The stack whose pages are being edited (in place), and its view; null otherwise. */
+    private DashboardItem stackEdit;
+    private StackWidgetView stackEditView;
     private ActionController actions;
     private TextView fpsView;
     private FpsMeter fpsMeter;
@@ -186,6 +193,12 @@ public class LauncherActivity extends AppCompatActivity
         btnOverlap = dashboardPage.findViewById(R.id.btn_overlap);
         btnToFront = dashboardPage.findViewById(R.id.btn_to_front);
         btnToBack = dashboardPage.findViewById(R.id.btn_to_back);
+        btnEditStack = dashboardPage.findViewById(R.id.btn_edit_stack);
+        btnPagePrev = dashboardPage.findViewById(R.id.btn_page_prev);
+        btnPageNext = dashboardPage.findViewById(R.id.btn_page_next);
+        btnPageAdd = dashboardPage.findViewById(R.id.btn_page_add);
+        btnPageDelete = dashboardPage.findViewById(R.id.btn_page_delete);
+        stackScrim = dashboardPage.findViewById(R.id.stack_scrim);
 
         pager = findViewById(R.id.pager);
         indicator = findViewById(R.id.indicator);
@@ -236,7 +249,11 @@ public class LauncherActivity extends AppCompatActivity
         syncDashboard();
 
         btnEdit.setOnClickListener(v -> setEditMode(true));
-        btnDone.setOnClickListener(v -> setEditMode(false));
+        btnDone.setOnClickListener(v -> {
+            // Editing a stack's pages: Done goes back to editing the dashboard.
+            if (stackEdit != null) endStackEdit();
+            else setEditMode(false);
+        });
         // Every button that opens something is guarded: a second tap (or a tap while the first
         // dialog is still animating in) must not open a second one on top.
         btnSettings.setOnClickListener(guarded(() -> {
@@ -254,8 +271,17 @@ public class LauncherActivity extends AppCompatActivity
         btnToBack.setOnClickListener(v -> restack(false));
         updateOverlapButton();
         btnAddWidget.setOnClickListener(guarded(this::showWidgetPicker));
+        btnEditStack.setOnClickListener(v -> startStackEdit());
+        btnPagePrev.setOnClickListener(v -> {
+            if (stackEditView != null) stackEditView.showPage(stackEdit.page - 1);
+        });
+        btnPageNext.setOnClickListener(v -> {
+            if (stackEditView != null) stackEditView.showPage(stackEdit.page + 1);
+        });
+        btnPageAdd.setOnClickListener(v -> addStackPage());
+        btnPageDelete.setOnClickListener(guarded(this::deleteStackPage));
         btnItemOptions.setOnClickListener(guarded(() -> {
-            DashboardItem sel = dashboard.getSelectedItem();
+            DashboardItem sel = activeGrid().getSelectedItem();
             if (hasLabel(sel)) showLabelOptions(sel);
             else if (sel != null && sel.isWidget()) showWidgetStyle(sel);
         }));
@@ -285,7 +311,8 @@ public class LauncherActivity extends AppCompatActivity
             @Override
             public void handleOnBackPressed() {
                 // A launcher never finishes on back.
-                if (editMode) setEditMode(false);
+                if (stackEdit != null) endStackEdit();
+                else if (editMode) setEditMode(false);
                 else if (pager.getCurrentItem() != 0) pager.setCurrentItem(0, true);
             }
         });
@@ -395,6 +422,7 @@ public class LauncherActivity extends AppCompatActivity
         LauncherApps.PinItemRequest req = launcherApps.getPinItemRequest(intent);
         if (req == null || !req.isValid()) return;
         if (openDialog != null) openDialog.dismiss();
+        endStackEdit(); // pinned items go on the dashboard itself
         if (hiddenDialog != null) hiddenDialog.dismiss();
         if (req.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
             boolean wasEdit = editMode;
@@ -418,18 +446,28 @@ public class LauncherActivity extends AppCompatActivity
         public void onReceive(Context context, Intent intent) {
             String pkg = intent.getData() != null ? intent.getData().getSchemeSpecificPart() : null;
             if (pkg == null || !BuiltinWidgets.onPackageChanged(LauncherActivity.this, pkg)) return;
-            dashboard.dropViews(item -> item.type == DashboardItem.TYPE_BUILTIN
-                    && !BuiltinWidgets.isBuiltIn(item.builtin));
+            java.util.function.Predicate<DashboardItem> plugin = item -> item.type == DashboardItem.TYPE_BUILTIN
+                    && !BuiltinWidgets.isBuiltIn(item.builtin);
+            dashboard.dropViews(plugin);
+            for (DashboardItem it : store.getItems()) {
+                StackWidgetView sv = stackView(it);
+                if (sv != null) sv.dropViews(plugin);
+            }
             syncDashboard();
         }
     };
 
     private void syncDashboard() {
         dashboard.setItems(store.getItems(), this::createItemView);
+        for (DashboardItem it : store.getItems()) {
+            StackWidgetView sv = stackView(it);
+            if (sv != null) sv.sync();
+        }
+        if (stackEdit != null && stackView(stackEdit) != stackEditView) endStackEdit(); // it is gone
         updateEmptyHint();
         // Hidden screens of removed App window cards go (and the apps on them with them).
         Set<Long> appWindows = new HashSet<>();
-        for (DashboardItem it : store.getItems()) {
+        for (DashboardItem it : store.allItems()) {
             if (it.type == DashboardItem.TYPE_BUILTIN && BuiltinWidgets.APP_WINDOW.equals(it.builtin)) {
                 appWindows.add(it.id);
             }
@@ -441,7 +479,64 @@ public class LauncherActivity extends AppCompatActivity
         emptyHint.setVisibility(store.getItems().isEmpty() && !editMode ? View.VISIBLE : View.GONE);
     }
 
+    /** The view of a stack on the dashboard, or null (not a stack, or no view yet). */
+    private StackWidgetView stackView(DashboardItem item) {
+        if (item == null || !item.isStack()) return null;
+        View v = dashboard.viewFor(item.id);
+        return v instanceof StackWidgetView ? (StackWidgetView) v : null;
+    }
+
+    /** The view of an item on the dashboard or on a stack's page, or null. */
+    private View viewForItem(long id) {
+        View v = dashboard.viewFor(id);
+        if (v != null) return v;
+        for (DashboardItem it : store.getItems()) {
+            StackWidgetView sv = stackView(it);
+            if (sv != null && (v = sv.viewFor(id)) != null) return v;
+        }
+        return null;
+    }
+
+    /** The grid being edited: the page of the stack being edited, else the dashboard. */
+    private DashboardView activeGrid() {
+        return stackEditView != null ? stackEditView.currentPage() : dashboard;
+    }
+
+    /** The pages of stacks: their items behave like the dashboard's. */
+    private final DashboardView.Listener pageListener = new DashboardView.Listener() {
+        @Override
+        public void onItemChanged(DashboardItem item) {
+            store.save();
+        }
+
+        @Override
+        public void onItemDeleteRequested(DashboardItem item) {
+            deleteItem(item);
+        }
+
+        @Override
+        public void onItemSizeChanged(DashboardItem item, View view, int widthPx, int heightPx) {
+            LauncherActivity.this.onItemSizeChanged(item, view, widthPx, heightPx);
+        }
+
+        @Override
+        public void onSelectionChanged(DashboardItem selected) {
+            if (stackEdit != null) updateItemOptionsButton(selected);
+        }
+
+        @Override
+        public void onEmptyTap(int screenX, int screenY) {
+            LauncherActivity.this.onEmptyTap(screenX, screenY);
+        }
+    };
+
     private View createItemView(DashboardItem item) {
+        if (item.isStack()) {
+            StackWidgetView sv = new StackWidgetView(this, item, this::createItemView, pageListener, store::save);
+            sv.setAllowOverlap(prefs.isAllowOverlap());
+            WidgetStyler.apply(sv, item);
+            return sv;
+        }
         switch (item.type) {
             case DashboardItem.TYPE_APP: {
                 AppIconView v = new AppIconView(this);
@@ -497,8 +592,7 @@ public class LauncherActivity extends AppCompatActivity
 
     /** A widget's Tap or Long press action; false if it has none. */
     private boolean runWidgetAction(long itemId, String key, View source) {
-        DashboardItem item = null;
-        for (DashboardItem it : store.getItems()) if (it.id == itemId) item = it;
+        DashboardItem item = store.find(itemId);
         WidgetAction a = item != null ? WidgetAction.of(item, key) : null;
         if (a == null) return false;
         if (WidgetAction.KIND_APP.equals(a.kind)) {
@@ -544,15 +638,36 @@ public class LauncherActivity extends AppCompatActivity
 
     @Override
     public void onItemChanged(DashboardItem item) {
+        StackWidgetView sv = stackView(item);
+        if (sv != null) {
+            // A stack got a new size: its pages too, and what no longer fits on them moves in.
+            DashboardStore.fitStack(item);
+            sv.sync();
+        }
         store.save();
     }
 
     @Override
     public void onItemDeleteRequested(DashboardItem item) {
-        if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
+        deleteItem(item);
+    }
+
+    /** Removes an item from the dashboard or a stack page; a stack goes with everything on it. */
+    private void deleteItem(DashboardItem item) {
+        List<DashboardItem> gone = new ArrayList<>();
+        gone.add(item);
+        if (item.pages != null) for (List<DashboardItem> p : item.pages) gone.addAll(p);
         store.remove(item);
-        actions.onItemRemoved(item);
+        releaseItems(gone);
         syncDashboard();
+    }
+
+    /** After items were removed: their widget ids, action icons and pinned shortcuts go. */
+    private void releaseItems(List<DashboardItem> items) {
+        for (DashboardItem it : items) {
+            if (it.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(it.widgetId);
+            actions.onItemRemoved(it);
+        }
     }
 
     @Override
@@ -572,29 +687,37 @@ public class LauncherActivity extends AppCompatActivity
 
     private void updateItemOptionsButton(DashboardItem selected) {
         boolean enabled = hasLabel(selected) || (selected != null && selected.isWidget());
-        btnItemOptions.setEnabled(enabled);
-        btnItemOptions.setAlpha(enabled ? 1f : 0.35f);
-        for (ImageButton b : new ImageButton[]{btnToFront, btnToBack}) {
-            b.setEnabled(selected != null);
-            b.setAlpha(selected != null ? 1f : 0.35f);
-        }
+        setEnabled(btnItemOptions, enabled);
+        setEnabled(btnToFront, selected != null);
+        setEnabled(btnToBack, selected != null);
+        setEnabled(btnEditStack, selected != null && selected.isStack());
+    }
+
+    private static void setEnabled(ImageButton b, boolean enabled) {
+        b.setEnabled(enabled);
+        b.setAlpha(enabled ? 1f : 0.35f);
     }
 
     /** Overlap toggle: accent colour while on. */
     private void updateOverlapButton() {
         boolean on = prefs.isAllowOverlap();
         dashboard.setAllowOverlap(on);
+        for (DashboardItem it : store.getItems()) {
+            StackWidgetView sv = stackView(it);
+            if (sv != null) sv.setAllowOverlap(on);
+        }
         btnOverlap.setActivated(on);
         btnOverlap.setImageTintList(ColorStateList.valueOf(on ? getColor(R.color.accent) : Color.WHITE));
     }
 
     /** Bring to front / send to back for the selected item; the order is saved. */
     private void restack(boolean toFront) {
-        DashboardItem sel = dashboard.getSelectedItem();
+        DashboardView grid = activeGrid();
+        DashboardItem sel = grid.getSelectedItem();
         if (sel == null) return;
         if (toFront) store.moveToFront(sel);
         else store.moveToBack(sel);
-        dashboard.applyStackingOrder();
+        grid.applyStackingOrder();
     }
 
     /** Label options of one dashboard app shortcut: Default / Show / Hide plus a custom text. */
@@ -647,7 +770,7 @@ public class LauncherActivity extends AppCompatActivity
                     item.customLabel = t.isEmpty() ? null : t;
                     if (isAction) item.hideBadge = !badge.isChecked();
                     store.save();
-                    View v = dashboard.viewFor(item.id);
+                    View v = viewForItem(item.id);
                     if (v instanceof AppIconView) {
                         if (item.type == DashboardItem.TYPE_ACTION) bindActionTile((AppIconView) v, item);
                         else bindDashboardIcon((AppIconView) v, item);
@@ -659,30 +782,114 @@ public class LauncherActivity extends AppCompatActivity
 
     /** Background, transparency, corners and text colour of one widget (live preview). */
     private void showWidgetStyle(DashboardItem item) {
-        View v = dashboard.viewFor(item.id);
+        View v = viewForItem(item.id);
         if (v == null) return;
         openDialog = new WidgetStyleDialog(this, item, v, actions, store::save).show();
     }
 
     private void setEditMode(boolean on) {
+        if (!on) endStackEdit();
         editMode = on;
         dashboard.setEditMode(on);
         pager.setUserInputEnabled(!on);
         if (on) pager.setCurrentItem(0, true);
-        int normal = on ? View.GONE : View.VISIBLE;
-        int edit = on ? View.VISIBLE : View.GONE;
-        btnEdit.setVisibility(normal);
-        btnAddApp.setVisibility(edit);
-        btnAddAction.setVisibility(edit);
-        btnAddWidget.setVisibility(edit);
-        btnItemOptions.setVisibility(edit);
-        btnOverlap.setVisibility(edit);
-        btnToFront.setVisibility(edit);
-        btnToBack.setVisibility(edit);
-        btnSettings.setVisibility(edit);
-        btnDone.setVisibility(edit);
+        updateToolbar();
         indicator.animate().alpha(on ? 0f : 1f).setDuration(150).start();
         updateEmptyHint();
+    }
+
+    /** Toolbar buttons for normal mode, edit mode, and editing a stack's pages. */
+    private void updateToolbar() {
+        boolean stack = stackEdit != null;
+        int edit = editMode ? View.VISIBLE : View.GONE;
+        btnEdit.setVisibility(editMode ? View.GONE : View.VISIBLE);
+        for (View b : new View[]{btnAddApp, btnAddAction, btnAddWidget, btnItemOptions, btnOverlap,
+                btnToFront, btnToBack, btnDone}) {
+            b.setVisibility(edit);
+        }
+        btnSettings.setVisibility(editMode && !stack ? View.VISIBLE : View.GONE);
+        btnEditStack.setVisibility(editMode && !stack ? View.VISIBLE : View.GONE);
+        for (View b : new View[]{btnPagePrev, btnPageNext, btnPageAdd, btnPageDelete}) {
+            b.setVisibility(stack ? View.VISIBLE : View.GONE);
+        }
+        if (stack) {
+            boolean several = stackEditView.pageCount() > 1;
+            setEnabled(btnPagePrev, several);
+            setEnabled(btnPageNext, several);
+            setEnabled(btnPageDelete, several);
+        }
+    }
+
+    // ------------------------------------------------------------------ stacks
+
+    /** Edits the selected stack's pages in place: the rest of the dashboard is dimmed. */
+    private void startStackEdit() {
+        DashboardItem sel = dashboard.getSelectedItem();
+        StackWidgetView sv = stackView(sel);
+        if (!editMode || sv == null) return;
+        stackEdit = sel;
+        stackEditView = sv;
+        dashboard.setOpenItem(sel.id);
+        sv.setAllowOverlap(prefs.isAllowOverlap());
+        sv.setEditing(true);
+        stackScrim.show(sv, this::endStackEdit);
+        updateToolbar();
+        updateItemOptionsButton(null);
+    }
+
+    /** Back to editing the dashboard, with the stack selected. */
+    private void endStackEdit() {
+        if (stackEdit == null) return;
+        DashboardItem stack = stackEdit;
+        StackWidgetView sv = stackEditView;
+        stackEdit = null;
+        stackEditView = null;
+        sv.setEditing(false);
+        stackScrim.show(null, null);
+        dashboard.setOpenItem(-1);
+        if (editMode && store.getItems().contains(stack)) dashboard.setSelected(stack.id);
+        updateToolbar();
+        updateItemOptionsButton(dashboard.getSelectedItem());
+    }
+
+    /** A new empty page after the one shown, which is then shown. */
+    private void addStackPage() {
+        if (stackEdit == null) return;
+        int at = stackEdit.page + 1;
+        stackEdit.pages.add(at, new ArrayList<>());
+        store.save();
+        stackEditView.sync();
+        stackEditView.showPage(at);
+        updateToolbar();
+        Toast.makeText(this, getString(R.string.stack_page, at + 1, stackEdit.pages.size()), Toast.LENGTH_SHORT).show();
+    }
+
+    /** Deletes the page shown (asks first if there is anything on it); a stack keeps one page. */
+    private void deleteStackPage() {
+        if (stackEdit == null || stackEdit.pages.size() < 2) return;
+        DashboardItem stack = stackEdit;
+        List<DashboardItem> page = stack.pages.get(stack.page);
+        Runnable delete = () -> {
+            if (stackEdit != stack || !stack.pages.remove(page)) return;
+            stack.page = Math.max(0, stack.page - 1);
+            store.save();
+            releaseItems(page);
+            syncDashboard();
+            updateToolbar();
+            updateItemOptionsButton(null);
+        };
+        if (page.isEmpty()) {
+            delete.run();
+            return;
+        }
+        openDialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.page_delete_title)
+                .setMessage(getResources().getQuantityString(R.plurals.page_delete_items, page.size(), page.size()))
+                .setPositiveButton(R.string.page_delete, (d, w) -> delete.run())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        setButtonIcon(openDialog, AlertDialog.BUTTON_POSITIVE, R.drawable.ic_delete);
+        tintButton(openDialog, AlertDialog.BUTTON_POSITIVE, DESTRUCTIVE_RED);
     }
 
     private int spanX(float px) {
@@ -700,6 +907,21 @@ public class LauncherActivity extends AppCompatActivity
 
     /** Moves the item to the first free spot that fits its size (else top-left) and adds it. */
     private boolean placeItem(DashboardItem item) {
+        if (stackEdit != null) {
+            // On the stack page shown, at most as large as the stack.
+            List<DashboardItem> page = stackEdit.pages.get(stackEdit.page);
+            item.w = Math.min(item.w, stackEdit.w);
+            item.h = Math.min(item.h, stackEdit.h);
+            int[] pos = DashboardStore.findFree(page, stackEdit.w, stackEdit.h, item.w, item.h);
+            if (pos == null) pos = new int[]{0, 0};
+            item.x = pos[0];
+            item.y = pos[1];
+            page.add(item);
+            store.save();
+            stackEditView.sync();
+            stackEditView.currentPage().setSelected(item.id);
+            return true;
+        }
         // First free spot; with none left the item goes to the top-left corner, overlapping.
         int[] pos = store.findFree(item.w, item.h);
         if (pos == null) pos = new int[]{0, 0};
@@ -726,7 +948,10 @@ public class LauncherActivity extends AppCompatActivity
     }
 
     private void showWidgetPicker() {
-        WidgetPickerAdapter a = new WidgetPickerAdapter(this, widgetManager.getInstalledProviders());
+        // No stacks in stacks, and no Audio stack either (two vertical pagers in one another).
+        WidgetPickerAdapter a = new WidgetPickerAdapter(this, widgetManager.getInstalledProviders(),
+                stackEdit == null ? kind -> true
+                        : kind -> !BuiltinWidgets.STACK.equals(kind) && !BuiltinWidgets.AUDIO_STACK.equals(kind));
         openDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.add_widget)
                 .setAdapter(a, (d, which) -> {
@@ -865,9 +1090,9 @@ public class LauncherActivity extends AppCompatActivity
 
     private void onAppsChanged() {
         updateDrawer();
-        for (DashboardItem item : store.getItems()) {
+        for (DashboardItem item : store.allItems()) {
             if (item.type != DashboardItem.TYPE_APP) continue;
-            View v = dashboard.viewFor(item.id);
+            View v = viewForItem(item.id);
             if (v instanceof AppIconView) bindDashboardIcon((AppIconView) v, item);
         }
     }
@@ -1035,17 +1260,14 @@ public class LauncherActivity extends AppCompatActivity
     /** An app was really uninstalled (not updated): drop its shortcuts and widgets. */
     private void onPackageRemoved(String pkg) {
         boolean changed = false;
-        for (DashboardItem item : new ArrayList<>(store.getItems())) {
+        for (DashboardItem item : store.allItems()) {
             if (item.type == DashboardItem.TYPE_BUILTIN || !pkg.equals(item.packageName())) continue;
             if (item.type == DashboardItem.TYPE_WIDGET) widgetHost.deleteAppWidgetId(item.widgetId);
             if (item.type == DashboardItem.TYPE_ACTION) ActionIcons.delete(this, item.id);
-            store.getItems().remove(item);
+            store.remove(item);
             changed = true;
         }
-        if (changed) {
-            store.save();
-            syncDashboard();
-        }
+        if (changed) syncDashboard();
     }
 
     // ------------------------------------------------------------------ settings & background
@@ -1058,10 +1280,11 @@ public class LauncherActivity extends AppCompatActivity
             case Prefs.K_GRID_ROWS:
                 store.setGrid(prefs.getGridCols(), prefs.getGridRows());
                 dashboard.setGrid(store.getCols(), store.getRows());
+                syncDashboard(); // stack pages: grids of the stacks' new sizes
                 break;
             case Prefs.K_SHOW_LABELS:
-                for (DashboardItem item : store.getItems()) {
-                    View v = dashboard.viewFor(item.id);
+                for (DashboardItem item : store.allItems()) {
+                    View v = viewForItem(item.id);
                     if (v instanceof AppIconView) {
                         ((AppIconView) v).setShowLabel(item.showsLabel(prefs.isShowLabels()));
                     }

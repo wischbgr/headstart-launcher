@@ -20,6 +20,12 @@
         android:textColor="#B3FFFFFF"
         android:textSize="16sp" />
 
+    <!-- While a stack is edited: dims the rest of the dashboard. -->
+    <de.wischbgr.headstart.ui.StackEditScrim
+        android:id="@+id/stack_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <!-- Overlays the grid in the top right corner. -->
     <LinearLayout
         android:id="@+id/toolbar"
@@ -71,6 +77,43 @@
             style="@style/Widget.Headstart.ToolButton"
             android:contentDescription="@string/send_to_back"
             android:src="@drawable/ic_to_back"
+            android:visibility="gone" />
+
+        <!-- Enabled while a stack is selected: edits its pages in place. -->
+        <ImageButton
+            android:id="@+id/btn_edit_stack"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/edit_stack"
+            android:src="@drawable/ic_stack"
+            android:visibility="gone" />
+
+        <!-- Only while a stack is edited. -->
+        <ImageButton
+            android:id="@+id/btn_page_prev"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_prev"
+            android:src="@drawable/ic_arrow_up"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_page_next"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_next"
+            android:src="@drawable/ic_arrow_down"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_page_add"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_add"
+            android:src="@drawable/ic_add"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_page_delete"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_delete"
+            android:src="@drawable/ic_delete"
             android:visibility="gone" />
 
         <!-- Enabled only while an app shortcut is selected. -->

@@ -13,6 +13,9 @@ Drag to move, pull an edge to resize, layer them, and give every widget its own 
 transparency, corners and text colour. Widgets have settings of their own too: units, gauge range,
 which cards the Audio stack holds, tyre pressure warnings and more.
 
+A **Stack** holds pages you swipe up and down, and each page is a small free grid of its own: put several
+widgets, apps and actions on it, just like on the dashboard. Edit its pages in place from edit mode.
+
 ![Edit mode with the widget look dialog](docs/images/edit.png)
 
 ### 🎵 One card for all your music

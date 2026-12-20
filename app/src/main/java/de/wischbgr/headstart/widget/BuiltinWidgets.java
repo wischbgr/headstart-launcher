@@ -22,6 +22,10 @@ public final class BuiltinWidgets {
 
     /** Kind of the App window card (another app running inside the card). */
     public static final String APP_WINDOW = "app_window";
+    /** Kind of a stack (pages of other items); its view is made by the launcher, not here. */
+    public static final String STACK = de.wischbgr.headstart.model.DashboardItem.BUILTIN_STACK;
+    /** Kind of the ZiQi plugin's Audio stack: not offered inside a stack (two vertical pagers). */
+    public static final String AUDIO_STACK = "zq_audio";
 
     private static final List<BuiltinWidget> BUILT_IN = Collections.unmodifiableList(Arrays.asList(
             new Simple("clock", R.string.builtin_clock, 300, 130, ClockWidgetView::new),
@@ -35,7 +39,8 @@ public final class BuiltinWidgets {
             new Simple("mobile", R.string.builtin_mobile, 200, 110, MobileWidgetView::new,
                     c -> c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY)),
             new Simple(APP_WINDOW, R.string.builtin_app_window, 400, 240, AppWindowView::new,
-                    c -> AppWindows.isSupported())
+                    c -> AppWindows.isSupported()),
+            new Simple(STACK, R.string.builtin_stack, 400, 240, View::new)
     ));
 
     /** Widgets of the installed plugins; null until loaded (main thread only). */
