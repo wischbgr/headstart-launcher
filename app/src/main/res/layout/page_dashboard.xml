@@ -120,14 +120,14 @@
             android:id="@+id/btn_page_add"
             style="@style/Widget.Headstart.ToolButton"
             android:contentDescription="@string/page_add"
-            android:src="@drawable/ic_add"
+            android:src="@drawable/ic_page_add"
             android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btn_page_delete"
             style="@style/Widget.Headstart.ToolButton"
             android:contentDescription="@string/page_delete"
-            android:src="@drawable/ic_delete"
+            android:src="@drawable/ic_page_delete"
             android:visibility="gone" />
 
         <!-- Enabled only while an app shortcut is selected. -->
