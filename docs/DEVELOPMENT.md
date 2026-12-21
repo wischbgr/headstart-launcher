@@ -78,8 +78,8 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   - Editing: in edit mode, select the stack and tap the stack button (*Edit the stack's pages*). The rest of the
     dashboard is dimmed (`StackEditScrim`; a tap on it ends the editing), the stack gets a dark backdrop and the
     page shown is edited in place with the usual handles. Add app / action / widget put new items on that page;
-    the label, front/back and overlap buttons work on it too. Extra buttons: previous / next page, add page (after
-    the one shown), delete page (asks if anything is on it; a stack keeps one page). Done or Back go back to
+    the label, front/back and overlap buttons work on it too. Extra buttons: previous / next page, move page up / down
+    (the page shown swaps with its neighbour and stays shown), add page (after the one shown), delete page (asks if anything is on it; a stack keeps one page). Done or Back go back to
     editing the dashboard. The dashboard stays in edit mode meanwhile (`DashboardView.setOpenItem`), so App windows
     keep their touches off.
   - No stacks in stacks, and no Audio stack in a stack (two vertical pagers in one another): the widget picker

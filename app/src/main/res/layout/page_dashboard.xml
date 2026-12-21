@@ -103,6 +103,20 @@
             android:visibility="gone" />
 
         <ImageButton
+            android:id="@+id/btn_page_move_up"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_move_up"
+            android:src="@drawable/ic_page_move_up"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btn_page_move_down"
+            style="@style/Widget.Headstart.ToolButton"
+            android:contentDescription="@string/page_move_down"
+            android:src="@drawable/ic_page_move_down"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/btn_page_add"
             style="@style/Widget.Headstart.ToolButton"
             android:contentDescription="@string/page_add"

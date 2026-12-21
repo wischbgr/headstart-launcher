@@ -129,7 +129,7 @@ public class LauncherActivity extends AppCompatActivity
     private TextView emptyHint;
     private ImageButton btnEdit, btnSettings, btnAddApp, btnAddAction, btnAddWidget, btnItemOptions, btnDone;
     private ImageButton btnOverlap, btnToFront, btnToBack;
-    private ImageButton btnEditStack, btnPagePrev, btnPageNext, btnPageAdd, btnPageDelete;
+    private ImageButton btnEditStack, btnPagePrev, btnPageNext, btnPageMoveUp, btnPageMoveDown, btnPageAdd, btnPageDelete;
     private StackEditScrim stackScrim;
     /** The stack whose pages are being edited (in place), and its view; null otherwise. */
     private DashboardItem stackEdit;
@@ -196,6 +196,8 @@ public class LauncherActivity extends AppCompatActivity
         btnEditStack = dashboardPage.findViewById(R.id.btn_edit_stack);
         btnPagePrev = dashboardPage.findViewById(R.id.btn_page_prev);
         btnPageNext = dashboardPage.findViewById(R.id.btn_page_next);
+        btnPageMoveUp = dashboardPage.findViewById(R.id.btn_page_move_up);
+        btnPageMoveDown = dashboardPage.findViewById(R.id.btn_page_move_down);
         btnPageAdd = dashboardPage.findViewById(R.id.btn_page_add);
         btnPageDelete = dashboardPage.findViewById(R.id.btn_page_delete);
         stackScrim = dashboardPage.findViewById(R.id.stack_scrim);
@@ -278,6 +280,8 @@ public class LauncherActivity extends AppCompatActivity
         btnPageNext.setOnClickListener(v -> {
             if (stackEditView != null) stackEditView.showPage(stackEdit.page + 1);
         });
+        btnPageMoveUp.setOnClickListener(v -> moveStackPage(-1));
+        btnPageMoveDown.setOnClickListener(v -> moveStackPage(1));
         btnPageAdd.setOnClickListener(v -> addStackPage());
         btnPageDelete.setOnClickListener(guarded(this::deleteStackPage));
         btnItemOptions.setOnClickListener(guarded(() -> {
@@ -532,7 +536,10 @@ public class LauncherActivity extends AppCompatActivity
 
     private View createItemView(DashboardItem item) {
         if (item.isStack()) {
-            StackWidgetView sv = new StackWidgetView(this, item, this::createItemView, pageListener, store::save);
+            StackWidgetView sv = new StackWidgetView(this, item, this::createItemView, pageListener, () -> {
+                store.save();
+                if (stackEdit == item) updateToolbar(); // the move buttons depend on the page shown
+            });
             sv.setAllowOverlap(prefs.isAllowOverlap());
             WidgetStyler.apply(sv, item);
             return sv;
@@ -809,14 +816,16 @@ public class LauncherActivity extends AppCompatActivity
         }
         btnSettings.setVisibility(editMode && !stack ? View.VISIBLE : View.GONE);
         btnEditStack.setVisibility(editMode && !stack ? View.VISIBLE : View.GONE);
-        for (View b : new View[]{btnPagePrev, btnPageNext, btnPageAdd, btnPageDelete}) {
+        for (View b : new View[]{btnPagePrev, btnPageNext, btnPageMoveUp, btnPageMoveDown, btnPageAdd, btnPageDelete}) {
             b.setVisibility(stack ? View.VISIBLE : View.GONE);
         }
         if (stack) {
-            boolean several = stackEditView.pageCount() > 1;
-            setEnabled(btnPagePrev, several);
-            setEnabled(btnPageNext, several);
-            setEnabled(btnPageDelete, several);
+            int n = stackEdit.pages.size();
+            setEnabled(btnPagePrev, n > 1);
+            setEnabled(btnPageNext, n > 1);
+            setEnabled(btnPageDelete, n > 1);
+            setEnabled(btnPageMoveUp, stackEdit.page > 0);
+            setEnabled(btnPageMoveDown, stackEdit.page < n - 1);
         }
     }
 
@@ -850,6 +859,20 @@ public class LauncherActivity extends AppCompatActivity
         if (editMode && store.getItems().contains(stack)) dashboard.setSelected(stack.id);
         updateToolbar();
         updateItemOptionsButton(dashboard.getSelectedItem());
+    }
+
+    /** Moves the page shown one place up (-1) or down (1); it stays shown. */
+    private void moveStackPage(int by) {
+        if (stackEdit == null) return;
+        int from = stackEdit.page;
+        int to = from + by;
+        if (to < 0 || to >= stackEdit.pages.size()) return;
+        java.util.Collections.swap(stackEdit.pages, from, to);
+        stackEdit.page = to;
+        store.save();
+        stackEditView.sync();
+        updateToolbar();
+        Toast.makeText(this, getString(R.string.stack_page, to + 1, stackEdit.pages.size()), Toast.LENGTH_SHORT).show();
     }
 
     /** A new empty page after the one shown, which is then shown. */
