@@ -39,6 +39,7 @@ import de.wischbgr.headstart.plugin.WidgetSettings;
 public final class StackWidgetView extends FrameLayout implements ConfigurableWidget {
 
     private static final String K_DOTS = "dots";
+    private static final String DOTS_RIGHT = "right", DOTS_LEFT = "left", DOTS_HIDDEN = "hidden";
     private static final int EDIT_BACKDROP = 0xF2161616;
 
     private final DashboardItem stack;
@@ -53,7 +54,8 @@ public final class StackWidgetView extends FrameLayout implements ConfigurableWi
     private final float density;
     private final int touchSlop, minFling;
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private boolean dots = true;
+    /** Where the page dots are: DOTS_RIGHT / DOTS_LEFT / DOTS_HIDDEN. */
+    private String dots = DOTS_RIGHT;
     private boolean editing;
     private boolean allowOverlap;
 
@@ -186,13 +188,18 @@ public final class StackWidgetView extends FrameLayout implements ConfigurableWi
     @Override
     public List<WidgetSetting> settings() {
         List<WidgetSetting> list = new ArrayList<>();
-        list.add(WidgetSetting.onOff(K_DOTS, getContext().getText(R.string.stack_dots), true));
+        Context c = getContext();
+        list.add(WidgetSetting.choice(K_DOTS, c.getText(R.string.stack_dots),
+                new String[]{DOTS_RIGHT, DOTS_LEFT, DOTS_HIDDEN},
+                new CharSequence[]{c.getText(R.string.stack_dots_right), c.getText(R.string.stack_dots_left),
+                        c.getText(R.string.stack_dots_hidden)},
+                DOTS_RIGHT));
         return list;
     }
 
     @Override
     public void applySettings(WidgetSettings values) {
-        dots = values.isOn(K_DOTS);
+        dots = values.choice(K_DOTS);
         invalidate();
     }
 
@@ -377,10 +384,11 @@ public final class StackWidgetView extends FrameLayout implements ConfigurableWi
         if (editing) canvas.drawColor(EDIT_BACKDROP);
         super.dispatchDraw(canvas);
         int n = pageViews.size();
-        if (n < 2 || (!dots && !editing)) return;
+        boolean hidden = DOTS_HIDDEN.equals(dots);
+        if (n < 2 || (hidden && !editing)) return; // while edited they show (on the right if hidden)
         float r = 2.5f * density;
         float gap = 9 * density;
-        float x = getWidth() - 7 * density;
+        float x = DOTS_LEFT.equals(dots) ? 7 * density : getWidth() - 7 * density;
         float y0 = getHeight() / 2f - gap * (n - 1) / 2f;
         float p = ((pos % n) + n) % n;
         for (int i = 0; i < n; i++) {

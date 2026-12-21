@@ -180,6 +180,9 @@
     <string name="builtin_app_window">App window</string>
     <string name="builtin_stack">Stack</string>
     <string name="stack_dots">Page dots</string>
+    <string name="stack_dots_right">Right</string>
+    <string name="stack_dots_left">Left</string>
+    <string name="stack_dots_hidden">Hidden</string>
     <string name="edit_stack">Edit the stack\'s pages</string>
     <string name="page_prev">Previous page</string>
     <string name="page_next">Next page</string>

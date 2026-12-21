@@ -69,7 +69,7 @@ An AVD with Android 10 (API 29), 1600×600, 240 dpi, landscape. See `tools/creat
   widgets draw it themselves (`StyleableWidget`); other apps' widgets get a panel behind them and are clipped
   to its corners once a corner radius is set.
 - **Stack** (built-in widget, kind `stack`, `ui/StackWidgetView`): vertical pages, swiped up/down like the Audio
-  stack (wrapping around, dots on the right; a *Page dots* setting hides them). Every page is a `DashboardView` of
+  stack (wrapping around; *Page dots* setting: Right / Left / Hidden, shown on the right while the pages are edited). Every page is a `DashboardView` of
   the stack's own size in cells (same cell size as the dashboard, so items look the same), holding apps, actions,
   AppWidgets and built-in widgets placed freely. Only the page shown is visible; the others are INVISIBLE.
   - Saved in the stack's item as `"pages": [[items…], …]` (positions relative to the page) and `"page"` (the
